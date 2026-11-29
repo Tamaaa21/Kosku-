@@ -818,6 +818,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useFavoritesStore } from '../stores/favorites'
 import { useUiStore } from '../stores/ui'
+import { compressImageToWebp } from '../utils/imageCompressor'
 import {
   PhIdentificationBadge,
   PhUser,
@@ -990,26 +991,33 @@ const onAvatarSelected = async (event) => {
   if (!file) return
 
   const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg']
-  if (!validTypes.includes(file.type)) {
+  if (!validTypes.includes(file.type.toLowerCase())) {
     errorToastMsg.value = 'Format foto harus berupa JPG, PNG, atau WEBP.'
     return
   }
 
-  if (file.size > 2 * 1024 * 1024) {
-    errorToastMsg.value = 'Ukuran berkas foto profil maksimal 2MB.'
+  if (file.size > 15 * 1024 * 1024) {
+    errorToastMsg.value = 'Ukuran berkas foto profil mentah maksimal 15MB.'
     return
   }
 
-  avatarPreview.value = URL.createObjectURL(file)
   uploadingAvatar.value = true
 
   try {
-    await auth.updateAvatar(file)
+    const optimizedFile = await compressImageToWebp(file, {
+      maxWidth: 512,
+      maxHeight: 512,
+      quality: 0.82,
+      maxOutputBytes: 2 * 1024 * 1024,
+    })
+
+    avatarPreview.value = URL.createObjectURL(optimizedFile)
+    await auth.updateAvatar(optimizedFile)
     toastMsg.value = 'Foto profil berhasil diperbarui!'
     ui.success('Foto profil berhasil diperbarui!')
   } catch (err) {
     avatarPreview.value = null
-    errorToastMsg.value = err.response?.data?.message || 'Gagal mengunggah foto profil.'
+    errorToastMsg.value = err.response?.data?.message || err.message || 'Gagal mengunggah foto profil.'
   } finally {
     uploadingAvatar.value = false
     if (fileInputRef.value) {

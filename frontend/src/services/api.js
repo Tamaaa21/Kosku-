@@ -16,6 +16,8 @@ const resolveBaseUrl = () => {
   return envUrl || 'https://kostara.web.id/api/v1'
 }
 
+export const getActiveApiBaseUrl = () => resolveBaseUrl()
+
 const api = axios.create({
   baseURL: resolveBaseUrl(),
   headers: {

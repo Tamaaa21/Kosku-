@@ -57,6 +57,40 @@ class KosSearchTest extends TestCase
             ->assertJsonPath('data.0.nama', 'Kos Murah Putra');
     }
 
+    public function test_can_filter_kos_by_duration(): void
+    {
+        Kos::factory()->create([
+            'nama' => 'Kos Harian Eksklusif',
+            'durasi_sewa' => ['harian', 'bulanan'],
+            'harga_harian' => 100000,
+        ]);
+        Kos::factory()->create([
+            'nama' => 'Kos Mingguan Nyaman',
+            'durasi_sewa' => ['mingguan', 'bulanan'],
+            'harga_mingguan' => 450000,
+        ]);
+        Kos::factory()->create([
+            'nama' => 'Kos Bulanan Saja',
+            'durasi_sewa' => ['bulanan'],
+            'harga_harian' => null,
+            'harga_mingguan' => null,
+        ]);
+
+        $this->getJson('/api/v1/kos?durasi=harian')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.nama', 'Kos Harian Eksklusif');
+
+        $this->getJson('/api/v1/kos?durasi=mingguan')
+            ->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.nama', 'Kos Mingguan Nyaman');
+
+        $this->getJson('/api/v1/kos?durasi=bulanan')
+            ->assertStatus(200)
+            ->assertJsonCount(3, 'data');
+    }
+
     public function test_can_filter_kos_by_facility(): void
     {
         $wifi = Fasilitas::factory()->create(['nama' => 'Wi-Fi']);

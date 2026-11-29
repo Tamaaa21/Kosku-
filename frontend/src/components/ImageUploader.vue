@@ -7,7 +7,7 @@
           ({{ images.length }}/{{ maxFiles }} Foto, maks. {{ maxSizeMb }}MB/foto)
         </span>
       </label>
-      <span v-if="images.length >= maxFiles" class="text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+      <span v-if="images.length >= maxFiles" class="text-[11px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-full">
         Batas Maksimal Tercapai
       </span>
     </div>
@@ -15,16 +15,16 @@
     <!-- Error Toast / Validation Message -->
     <div
       v-if="validationError"
-      class="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between gap-2"
+      class="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-300 text-xs flex items-center justify-between gap-2"
     >
       <div class="flex items-center gap-1.5 min-w-0">
-        <PhWarning :size="16" weight="bold" class="text-rose-600 shrink-0" />
+        <PhWarning :size="16" weight="bold" class="text-rose-600 dark:text-rose-400 shrink-0" />
         <span class="truncate">{{ validationError }}</span>
       </div>
       <button
         type="button"
         @click="validationError = ''"
-        class="text-rose-600 hover:text-rose-900 font-bold shrink-0 text-sm"
+        class="text-rose-600 dark:text-rose-400 hover:text-rose-900 dark:hover:text-rose-200 font-bold shrink-0 text-sm"
       >
         &times;
       </button>
@@ -39,8 +39,8 @@
       :class="[
         'border-2 border-dashed rounded-xl p-4 sm:p-5 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5',
         isDragging
-          ? 'border-primary bg-primary/5'
-          : 'border-slate-200 hover:border-primary/50 bg-surface-container-low/30 hover:bg-surface-container-low/60'
+          ? 'border-primary bg-primary/5 dark:bg-primary/15'
+          : 'border-slate-200 dark:border-slate-700 hover:border-primary/50 bg-surface-container-low/30 hover:bg-surface-container-low/60'
       ]"
       @click="triggerFileInput"
     >
@@ -55,7 +55,7 @@
 
       <div v-if="uploading" class="flex flex-col items-center gap-2 py-2">
         <PhCircleNotch :size="28" weight="bold" class="animate-spin text-primary" />
-        <span class="text-xs font-semibold text-primary">Mengunggah gambar...</span>
+        <span class="text-xs font-semibold text-primary">Mengoptimalkan & mengunggah gambar...</span>
       </div>
 
       <template v-else>
@@ -75,14 +75,23 @@
     <div v-if="images.length > 0" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 pt-1">
       <div
         v-for="(imgUrl, index) in images"
-        :key="index"
-        class="group relative aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shadow-xs"
+        :key="imgUrl + '-' + index"
+        class="group relative aspect-square rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-xs"
       >
         <img
+          v-if="!failedImages[imgUrl]"
           :src="resolveImageUrl(imgUrl)"
           :alt="`Foto ${index + 1}`"
           class="w-full h-full object-cover transition duration-300 group-hover:scale-105"
+          @error="markImageFailed(imgUrl)"
         />
+        <div
+          v-else
+          class="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+        >
+          <PhWarning :size="20" weight="bold" class="text-amber-500 mb-1" />
+          <span class="text-[10px] font-medium leading-tight">Gagal memuat pratinjau</span>
+        </div>
 
         <!-- Foto Utama Badge -->
         <div
@@ -122,8 +131,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import api from '../services/api'
+import { resolveImageUrl } from '../utils/media'
+import { compressImageToWebp } from '../utils/imageCompressor'
 import {
   PhWarning,
   PhCircleNotch,
@@ -157,17 +168,14 @@ const fileInputRef = ref(null)
 const isDragging = ref(false)
 const uploading = ref(false)
 const validationError = ref('')
+const failedImages = reactive({})
 
 const images = computed(() => props.modelValue || [])
 
-const resolveImageUrl = (url) => {
-  if (!url) return ''
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  // Handle relative storage url
-  const baseBackend = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '')
-    : 'https://backend-kos.ddev.site'
-  return `${baseBackend}${url.startsWith('/') ? '' : '/'}${url}`
+const markImageFailed = (url) => {
+  if (url) {
+    failedImages[url] = true
+  }
 }
 
 const triggerFileInput = () => {
@@ -199,7 +207,7 @@ const processFiles = async (files) => {
     return
   }
 
-  // 2. Validate format and size for each file
+  // 2. Validate format and compress/resize each file to WebP before upload
   const maxBytes = props.maxSizeMb * 1024 * 1024
   const validMimes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
 
@@ -208,18 +216,28 @@ const processFiles = async (files) => {
       validationError.value = `Berkas "${file.name}" tidak valid. Format harus JPG, PNG, atau WEBP.`
       return
     }
-
-    if (file.size > maxBytes) {
-      validationError.value = `Ukuran berkas "${file.name}" (${(file.size / (1024 * 1024)).toFixed(2)}MB) melebihi batas maksimal ${props.maxSizeMb}MB!`
+    if (file.size > 15 * 1024 * 1024) {
+      validationError.value = `Ukuran berkas mentah "${file.name}" melebihi 15MB.`
       return
     }
   }
 
-  // 3. Upload to backend
+  // 3. Optimize to WebP & Upload to backend
   uploading.value = true
   try {
+    const optimizedFiles = await Promise.all(
+      files.map((file) =>
+        compressImageToWebp(file, {
+          maxWidth: 1440,
+          maxHeight: 1440,
+          quality: 0.82,
+          maxOutputBytes: maxBytes,
+        })
+      )
+    )
+
     const formData = new FormData()
-    files.forEach((file) => {
+    optimizedFiles.forEach((file) => {
       formData.append('images[]', file)
     })
 
@@ -234,7 +252,7 @@ const processFiles = async (files) => {
     emit('update:modelValue', updatedImages)
   } catch (err) {
     validationError.value =
-      err.response?.data?.message || 'Gagal mengunggah foto. Pastikan ukuran berkas maks 2MB dan format sesuai.'
+      err.response?.data?.message || err.message || 'Gagal mengunggah foto. Pastikan format gambar sesuai.'
   } finally {
     uploading.value = false
   }

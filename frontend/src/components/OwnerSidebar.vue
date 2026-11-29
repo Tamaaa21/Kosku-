@@ -153,7 +153,14 @@
           >
             <PhCalendarCheck :size="20" weight="bold" />
             <span class="flex-1">Pemesanan</span>
-            <PhLockSimple v-if="!auth.isVerified" :size="15" weight="bold" class="text-slate-500" />
+            <span
+              v-if="auth.isVerified && notificationStore.pendingBookingsCount > 0"
+              class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-slate-950 animate-pulse flex items-center gap-1 shadow-xs"
+            >
+              <span>{{ notificationStore.pendingBookingsCount }}</span>
+              <span class="text-[9px] uppercase font-extrabold">Baru</span>
+            </span>
+            <PhLockSimple v-else-if="!auth.isVerified" :size="15" weight="bold" class="text-slate-500" />
           </router-link>
 
           <!-- Daftar Penghuni -->
@@ -320,10 +327,18 @@
               <router-link
                 to="/dashboard/pemilik/pemesanan"
                 @click="isProfileMenuOpen = false"
-                class="flex items-center gap-2.5 px-4 py-2 text-slate-700 hover:bg-slate-50 transition"
+                class="flex items-center justify-between px-4 py-2 text-slate-700 hover:bg-slate-50 transition"
               >
-                <PhCalendarCheck :size="16" weight="bold" class="text-slate-400" />
-                <span>Permintaan Sewa</span>
+                <div class="flex items-center gap-2.5">
+                  <PhCalendarCheck :size="16" weight="bold" class="text-slate-400" />
+                  <span>Permintaan Sewa</span>
+                </div>
+                <span
+                  v-if="notificationStore.pendingBookingsCount > 0"
+                  class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950"
+                >
+                  {{ notificationStore.pendingBookingsCount }} Baru
+                </span>
               </router-link>
             </div>
 
@@ -349,6 +364,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
+import { useNotificationStore } from '../stores/notification'
 import NotificationDropdown from './NotificationDropdown.vue'
 import logoUrl from '../assets/logo.png'
 import {
@@ -370,6 +386,7 @@ import {
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const notificationStore = useNotificationStore()
 const router = useRouter()
 
 const isSidebarOpen = computed(() => ui.ownerSidebarOpen)

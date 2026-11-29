@@ -3,7 +3,7 @@
     <!-- Bell Trigger Button -->
     <button
       @click.stop="toggleDropdown"
-      class="relative p-2 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors flex items-center justify-center focus:outline-none cursor-pointer"
+      class="relative p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center focus:outline-none cursor-pointer"
       type="button"
       title="Notifikasi"
       aria-label="Lihat Notifikasi"
@@ -13,7 +13,7 @@
       <!-- Unread Indicator Badge matching UI screenshot -->
       <span
         v-if="notificationStore.unreadCount > 0"
-        class="absolute top-1 right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-white font-bold text-[10px] ring-2 ring-white shadow-xs"
+        class="absolute top-1 right-1 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-white font-bold text-[10px] ring-2 ring-white dark:ring-slate-900 shadow-xs"
       >
         {{ notificationStore.unreadCount > 9 ? '9+' : notificationStore.unreadCount }}
       </span>
@@ -22,7 +22,7 @@
     <!-- Popover Notification Menu (High z-index to always overlay maps and sticky controls) -->
     <div
       v-if="isOpen"
-      class="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl border border-slate-100 z-[1060] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+      class="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 z-[1060] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
     >
       <!-- Header -->
       <div class="p-3.5 px-4 bg-surface-container-lowest border-b border-slate-100 flex items-center justify-between">
@@ -98,7 +98,9 @@
           @click="handleClickNotification(item)"
           :class="[
             'p-3.5 px-4 flex items-start gap-3 transition-colors cursor-pointer group',
-            item.isRead ? 'bg-white hover:bg-slate-50' : 'bg-primary/5 hover:bg-primary/10'
+            item.isRead
+              ? 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/70'
+              : 'bg-primary/5 dark:bg-primary/15 hover:bg-primary/10 dark:hover:bg-primary/20'
           ]"
         >
           <!-- Icon Badge -->

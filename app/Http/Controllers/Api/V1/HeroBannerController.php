@@ -8,6 +8,7 @@ use App\Models\HeroBanner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Cache;
 
 class HeroBannerController extends Controller
 {
@@ -16,7 +17,9 @@ class HeroBannerController extends Controller
      */
     public function publicIndex(): AnonymousResourceCollection
     {
-        $banners = HeroBanner::active()->ordered()->get();
+        $banners = Cache::remember('hero_banners.public', 300, static function () {
+            return HeroBanner::active()->ordered()->get();
+        });
 
         return HeroBannerResource::collection($banners);
     }
@@ -57,6 +60,8 @@ class HeroBannerController extends Controller
             'is_active' => $validated['is_active'] ?? true,
         ]);
 
+        Cache::forget('hero_banners.public');
+
         return response()->json([
             'message' => 'Banner slider berhasil ditambahkan.',
             'data' => new HeroBannerResource($banner),
@@ -95,6 +100,7 @@ class HeroBannerController extends Controller
         ]);
 
         $banner->update($validated);
+        Cache::forget('hero_banners.public');
 
         return response()->json([
             'message' => 'Banner slider berhasil diperbarui.',
@@ -116,6 +122,7 @@ class HeroBannerController extends Controller
         $banner->update([
             'is_active' => $validated['is_active'],
         ]);
+        Cache::forget('hero_banners.public');
 
         return response()->json([
             'message' => 'Status banner slider berhasil diubah.',
@@ -130,6 +137,7 @@ class HeroBannerController extends Controller
     {
         $banner = HeroBanner::findOrFail($id);
         $banner->delete();
+        Cache::forget('hero_banners.public');
 
         return response()->json([
             'message' => 'Banner slider berhasil dihapus.',

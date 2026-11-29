@@ -17,7 +17,7 @@
             @keydown.enter="fetchKosList"
             type="text"
             placeholder="Cari kos berdasarkan nama, kota, alamat, atau kampus..."
-            class="w-full h-10.5 pl-10 pr-20 sm:pr-22 rounded-xl bg-slate-50/80 hover:bg-slate-100/70 focus:bg-white text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 border border-slate-200/80 focus:border-[#017E91] focus:ring-2 focus:ring-[#017E91]/20 transition-all outline-none"
+            class="w-full h-10.5 pl-10 pr-20 sm:pr-22 rounded-xl bg-slate-50/80 dark:bg-slate-800/80 hover:bg-slate-100/70 dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 border border-slate-200/80 dark:border-slate-700 focus:border-[#017E91] focus:ring-2 focus:ring-[#017E91]/20 transition-all outline-none"
           />
 
           <!-- Inside input: Loading spinner, Clear (X), and Search Button -->
@@ -56,7 +56,7 @@
             class="inline-flex items-center justify-center gap-1.5 h-10.5 px-3 sm:px-3.5 rounded-xl text-xs font-bold transition-all border cursor-pointer select-none shadow-xs active:scale-95"
             :class="activeFilterCount > 0
               ? 'bg-[#017E91] border-[#017E91] text-white hover:bg-[#016877]'
-              : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100 hover:border-slate-300'"
+              : 'bg-slate-50 dark:bg-slate-800 border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 hover:border-slate-300 dark:hover:border-slate-600'"
             title="Buka Filter Lengkap (Pop-up)"
           >
             <PhSlidersHorizontal :size="16" weight="bold" :class="activeFilterCount > 0 ? 'text-white' : 'text-[#017E91]'" />
@@ -113,27 +113,47 @@
           </div>
         </div>
       </div>
+
+      <!-- Quick Duration Filter Strip -->
+      <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider shrink-0 mr-1">
+          <PhCalendar :size="14" weight="bold" class="text-[#017E91] dark:text-cyan-400" />
+          <span>Durasi:</span>
+        </span>
+        <button
+          v-for="opt in durasiOptions"
+          :key="opt.value"
+          type="button"
+          @click="setQuickDurasi(opt.value)"
+          class="px-3 py-1 rounded-full text-xs font-semibold transition cursor-pointer shrink-0 border"
+          :class="filters.durasi === opt.value
+            ? 'bg-[#017E91] text-white border-[#017E91] shadow-2xs'
+            : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+        >
+          {{ opt.label }}
+        </button>
+      </div>
     </div>
 
     <!-- ======================================================== -->
     <!-- MAIN LISTINGS CONTENT: FULL-WIDTH LUXURIOUS 4-COLUMN GRID -->
     <!-- ======================================================== -->
     <section class="w-full space-y-space-md min-w-0">
-      <!-- Loading State Skeletons (Full 4-column) -->
+      <!-- Loading State Skeletons (Responsive 2-Columns Mobile to 4-Columns Desktop) -->
       <div
-        v-if="loading"
-        class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-space-md transition-all duration-300"
+        v-if="loading && kosList.length === 0"
+        class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-space-md transition-all duration-300"
       >
         <div
           v-for="i in 8"
           :key="i"
-          class="h-88 bg-white rounded-2xl border border-slate-100 animate-pulse flex flex-col p-3 space-y-3 shadow-xs"
+          class="bg-white rounded-xl sm:rounded-2xl border border-slate-100 animate-pulse flex flex-col p-2.5 sm:p-3 space-y-2.5 sm:space-y-3 shadow-xs"
         >
-          <div class="w-full aspect-[4/3] bg-slate-100 rounded-xl"></div>
-          <div class="h-4 bg-slate-100 rounded w-3/4"></div>
-          <div class="h-3 bg-slate-100 rounded w-1/2"></div>
+          <div class="w-full aspect-[4/3] bg-slate-100 rounded-lg sm:rounded-xl"></div>
+          <div class="h-3.5 sm:h-4 bg-slate-100 rounded w-3/4"></div>
+          <div class="h-2.5 sm:h-3 bg-slate-100 rounded w-1/2"></div>
           <div class="flex-1"></div>
-          <div class="h-8 bg-slate-100 rounded-lg"></div>
+          <div class="h-7 sm:h-8 bg-slate-100 rounded-lg"></div>
         </div>
       </div>
 
@@ -176,28 +196,30 @@
         </button>
       </div>
 
-      <!-- Cards Grid: Full-Width 4-Columns Desktop -->
+      <!-- Cards Grid: Responsive 2-Columns Mobile to 4-Columns Desktop -->
       <div
         v-else
-        class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-space-md transition-all duration-300"
+        class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-4 md:gap-space-md transition-all duration-300"
       >
         <article
           v-for="kos in kosList"
           :key="kos.id"
-          class="bg-surface-container-lowest rounded-2xl shadow-xs hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden group border border-slate-100"
+          class="bg-surface-container-lowest rounded-xl sm:rounded-2xl shadow-xs hover:shadow-md transition-all duration-300 flex flex-col overflow-hidden group border border-slate-100 relative"
         >
           <!-- Thumbnail Image -->
           <div class="relative w-full aspect-[4/3] overflow-hidden bg-surface-container">
             <img
-              :src="getImageForKos(kos.id)"
+              :src="getImageForKos(kos)"
               :alt="kos.nama"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               loading="lazy"
+              decoding="async"
+              @error="(e) => { e.target.src = getFallbackKosPhoto(kos.id) }"
             />
-            <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap">
-              <GenderBadge :jenis="kos.jenis" />
+            <div class="absolute top-2 left-2 sm:top-3 sm:left-3 flex items-center gap-1 sm:gap-1.5 flex-wrap">
+              <GenderBadge :jenis="kos.jenis" class="scale-90 sm:scale-100 origin-top-left" />
               <span
-                class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/90 text-white shadow-xs backdrop-blur-xs select-none"
+                class="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/90 text-white shadow-xs backdrop-blur-xs select-none"
               >
                 <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                 Aktif
@@ -205,45 +227,53 @@
             </div>
             <button
               @click.stop.prevent="handleToggleFavorite(kos)"
-              class="absolute top-3 right-3 min-w-[36px] min-h-[36px] rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center shadow-xs transition-all cursor-pointer"
+              class="absolute top-2 right-2 sm:top-3 sm:right-3 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/90 backdrop-blur-xs flex items-center justify-center shadow-xs transition-all cursor-pointer"
               :class="favoritesStore.isFavorite(kos.id) ? 'text-red-500 hover:scale-110' : 'text-slate-500 hover:text-red-500 hover:scale-105'"
               :title="favoritesStore.isFavorite(kos.id) ? 'Hapus dari Favorit' : 'Simpan Kos ke Favorit'"
               type="button"
             >
               <PhHeart
+                :size="15"
+                :weight="favoritesStore.isFavorite(kos.id) ? 'fill' : 'bold'"
+                class="select-none sm:hidden"
+              />
+              <PhHeart
                 :size="18"
                 :weight="favoritesStore.isFavorite(kos.id) ? 'fill' : 'bold'"
-                class="select-none"
+                class="select-none hidden sm:inline"
               />
             </button>
           </div>
 
           <!-- Card Body -->
-          <div class="p-space-md flex-1 flex flex-col justify-between space-y-space-sm">
+          <div class="p-2.5 sm:p-space-md flex-1 flex flex-col justify-between space-y-2 sm:space-y-space-sm">
             <div>
               <!-- Kos Title & Rating -->
-              <div class="flex items-start justify-between gap-space-xs mb-1">
+              <div class="flex items-start justify-between gap-1 sm:gap-space-xs mb-1">
                 <router-link
                   :to="`/kos/${kos.id}`"
-                  class="text-sm sm:text-base font-bold text-on-surface group-hover:text-[#017E91] transition-colors truncate flex-1"
+                  class="text-xs sm:text-base font-bold text-on-surface group-hover:text-[#017E91] transition-colors truncate flex-1"
+                  :title="kos.nama"
                 >
                   {{ kos.nama }}
                 </router-link>
-                <div class="flex items-center gap-1 text-on-surface text-xs shrink-0 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100">
-                  <PhStar :size="13" weight="fill" class="text-amber-500 select-none" />
+                <div class="flex items-center gap-0.5 sm:gap-1 text-on-surface text-[10px] sm:text-xs shrink-0 bg-slate-50 px-1.5 sm:px-2 py-0.5 rounded-md sm:rounded-lg border border-slate-100">
+                  <PhStar :size="11" weight="fill" class="text-amber-500 select-none sm:hidden" />
+                  <PhStar :size="13" weight="fill" class="text-amber-500 select-none hidden sm:inline" />
                   <span class="font-bold">{{ kos.rating_rata_rata ? Number(kos.rating_rata_rata).toFixed(1) : 'Baru' }}</span>
-                  <span v-if="kos.ulasan_count" class="text-[10px] text-slate-400 font-normal">({{ kos.ulasan_count }})</span>
+                  <span v-if="kos.ulasan_count" class="hidden sm:inline text-[10px] text-slate-400 font-normal">({{ kos.ulasan_count }})</span>
                 </div>
               </div>
 
               <!-- Address -->
-              <div class="flex items-center gap-1 text-on-surface-variant text-xs mb-space-sm">
-                <PhMapPin :size="14" weight="bold" class="text-[#017E91] select-none shrink-0" />
+              <div class="flex items-center gap-1 text-on-surface-variant text-[11px] sm:text-xs mb-1 sm:mb-space-sm">
+                <PhMapPin :size="12" weight="bold" class="text-[#017E91] select-none shrink-0 sm:hidden" />
+                <PhMapPin :size="14" weight="bold" class="text-[#017E91] select-none shrink-0 hidden sm:inline" />
                 <span class="truncate">{{ kos.alamat }}</span>
               </div>
 
-              <!-- Facilities Badges -->
-              <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              <!-- Facilities Badges: Hidden on small mobile screens to keep cards sleek -->
+              <div class="hidden sm:flex flex-wrap items-center gap-1.5 pt-1">
                 <span
                   v-for="fas in (kos.fasilitas || []).slice(0, 3)"
                   :key="fas.id"
@@ -259,18 +289,18 @@
             </div>
 
             <!-- Price & Action Button -->
-            <div class="pt-space-sm border-t border-slate-100 flex items-center justify-between">
+            <div class="pt-1.5 sm:pt-space-sm border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-0">
               <div>
-                <span class="text-sm sm:text-base font-extrabold text-[#017E91]">{{ formatRupiah(kos.harga) }}</span>
-                <span class="text-[11px] text-on-surface-variant font-normal"> / bln</span>
-                <div v-if="kos.harga_harian || kos.harga_mingguan" class="flex items-center gap-1 mt-0.5">
-                  <span v-if="kos.harga_harian" class="text-[9px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">Bisa Harian</span>
-                  <span v-if="kos.harga_mingguan" class="text-[9px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">Mingguan</span>
+                <span class="text-xs sm:text-base font-extrabold text-[#017E91]">{{ formatRupiah(kos.harga) }}</span>
+                <span class="text-[10px] sm:text-[11px] text-on-surface-variant font-normal"> / bln</span>
+                <div v-if="kos.harga_harian || kos.harga_mingguan" class="hidden sm:flex items-center gap-1 mt-0.5">
+                  <span v-if="kos.harga_harian" class="text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.2 rounded border border-emerald-200 dark:border-emerald-800/70">Bisa Harian</span>
+                  <span v-if="kos.harga_mingguan" class="text-[9px] font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/50 px-1.5 py-0.2 rounded border border-blue-200 dark:border-blue-800/70">Mingguan</span>
                 </div>
               </div>
               <router-link
                 :to="`/kos/${kos.id}`"
-                class="px-4 py-1.5 bg-primary hover:bg-primary-hover text-white text-xs font-bold rounded-xl transition-all shadow-xs active:scale-95"
+                class="w-full sm:w-auto text-center px-2.5 sm:px-4 py-1.5 bg-primary hover:bg-primary-hover text-white text-[11px] sm:text-xs font-bold rounded-lg sm:rounded-xl transition-all shadow-xs active:scale-95"
               >
                 Lihat Detail
               </router-link>
@@ -279,22 +309,38 @@
         </article>
       </div>
 
-      <!-- Pagination Controls -->
-      <div v-if="!loading && kosList.length > 0" class="mt-space-md">
-        <BasePagination
-          :current-page="pagination.current_page"
-          :last-page="pagination.last_page"
-          :total="pagination.total"
-          :from="pagination.from"
-          :to="pagination.to"
-          :per-page="pagination.per_page"
-          :per-page-options="[8, 12, 24, 36]"
-          :loading="loading"
-          :card="true"
-          item-name="properti kos"
-          @change-page="handlePageChange"
-          @change-per-page="handlePerPageChange"
-        />
+      <!-- Load More Controls (Hanya tampil jika data lebih dari 1 halaman) -->
+      <div v-if="!loading && kosList.length > 0 && pagination.last_page > 1" class="mt-8 flex flex-col items-center justify-center space-y-3 pb-8">
+        <!-- Progress Counter -->
+        <p class="text-xs text-slate-500 font-medium">
+          Menampilkan <span class="font-bold text-slate-800">{{ kosList.length }}</span> dari <span class="font-bold text-slate-800">{{ pagination.total }}</span> kos
+        </p>
+        <div class="w-48 sm:w-64 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            class="h-full bg-[#017E91] transition-all duration-500 rounded-full"
+            :style="{ width: `${Math.min(100, Math.round((kosList.length / (pagination.total || 1)) * 100))}%` }"
+          ></div>
+        </div>
+
+        <!-- Button or Finished State -->
+        <div v-if="pagination.current_page < pagination.last_page" class="pt-2">
+          <button
+            @click="loadMoreKos"
+            :disabled="loadingMore"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-6 py-2.5 sm:px-8 sm:py-3 rounded-xl bg-white hover:bg-slate-50 text-[#017E91] font-bold text-xs sm:text-sm border-2 border-[#017E91] transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+          >
+            <PhSpinnerGap v-if="loadingMore" :size="16" weight="bold" class="animate-spin text-[#017E91]" />
+            <PhCaretDoubleDown v-else :size="16" weight="bold" class="group-hover:translate-y-0.5 transition-transform" />
+            <span>{{ loadingMore ? 'Memuat Kos Tambahan...' : 'Lihat Lebih Banyak Kos' }}</span>
+          </button>
+        </div>
+        <div v-else class="pt-2">
+          <span class="inline-flex items-center gap-1.5 text-xs text-slate-400 font-medium bg-slate-50 px-3.5 py-1.5 rounded-full border border-slate-200/60">
+            <PhCheckCircle :size="14" weight="bold" class="text-emerald-500" />
+            <span>Semua kos telah ditampilkan</span>
+          </span>
+        </div>
       </div>
     </section>
 
@@ -375,11 +421,35 @@
               </div>
             </div>
 
-            <!-- Section 2: Rentang Harga Sewa Bulanan -->
+            <!-- Section 2: Durasi Sewa (Harian, Mingguan, Bulanan) -->
+            <div class="pt-5 space-y-3">
+              <label class="block text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wider">
+                2. Durasi Sewa
+              </label>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button
+                  v-for="opt in durasiOptions"
+                  :key="opt.value"
+                  @click="filters.durasi = opt.value"
+                  type="button"
+                  :class="[
+                    'p-3 rounded-2xl text-xs font-bold transition flex flex-col items-center justify-center gap-1 border cursor-pointer select-none',
+                    filters.durasi === opt.value
+                      ? 'bg-[#017E91]/10 border-[#017E91] text-[#017E91] dark:text-cyan-400 shadow-xs ring-1 ring-[#017E91]'
+                      : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                  ]"
+                >
+                  <span>{{ opt.label }}</span>
+                  <span class="text-[10px] font-normal opacity-75">{{ opt.desc }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Section 3: Rentang Harga Sewa Bulanan -->
             <div class="pt-5 space-y-3">
               <div class="flex items-center justify-between">
                 <label class="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  2. Batas Maksimal Harga Sewa Bulanan
+                  3. Batas Maksimal Harga Sewa Bulanan
                 </label>
                 <span class="text-xs font-extrabold text-[#017E91] bg-[#017E91]/10 px-2.5 py-1 rounded-lg">
                   {{ filters.harga_max ? formatRupiah(filters.harga_max) : 'Semua Harga' }}
@@ -437,11 +507,11 @@
               </div>
             </div>
 
-            <!-- Section 3: Fasilitas Kos & Kamar -->
+            <!-- Section 4: Fasilitas Kos & Kamar -->
             <div class="pt-5 space-y-3">
               <div class="flex items-center justify-between">
                 <label class="text-xs font-bold text-slate-900 uppercase tracking-wider">
-                  3. Fasilitas Properti & Kamar
+                  4. Fasilitas Properti & Kamar
                 </label>
                 <span class="text-[11px] text-slate-400">
                   {{ filters.fasilitas.length }} dipilih
@@ -533,7 +603,7 @@ import { useFavoritesStore } from '../stores/favorites'
 import { useUiStore } from '../stores/ui'
 import api from '../services/api'
 import GenderBadge from '../components/GenderBadge.vue'
-import BasePagination from '../components/BasePagination.vue'
+import { getKosThumbnail, getFallbackKosPhoto } from '../utils/media'
 import {
   PhMagnifyingGlass,
   PhSlidersHorizontal,
@@ -550,7 +620,9 @@ import {
   PhHouse,
   PhGenderFemale,
   PhGenderMale,
-  PhUsers
+  PhUsers,
+  PhCaretDoubleDown,
+  PhCalendar
 } from '@phosphor-icons/vue'
 
 const route = useRoute()
@@ -560,6 +632,7 @@ const favoritesStore = useFavoritesStore()
 const ui = useUiStore()
 
 const loading = ref(false)
+const loadingMore = ref(false)
 const showFilterModal = ref(false) // Unified Pop-up modal state
 
 // Lock body scroll when modal is open
@@ -596,6 +669,13 @@ const jenisOptions = [
   { label: 'Campur', value: 'campur' },
 ]
 
+const durasiOptions = [
+  { label: 'Semua Durasi', value: '', desc: 'Semua opsi' },
+  { label: 'Harian', value: 'harian', desc: 'Sewa per hari' },
+  { label: 'Mingguan', value: 'mingguan', desc: 'Sewa per minggu' },
+  { label: 'Bulanan', value: 'bulanan', desc: 'Sewa per bulan' },
+]
+
 const getJenisIcon = (jenis) => {
   switch (jenis) {
     case 'putri': return PhGenderFemale
@@ -608,6 +688,7 @@ const getJenisIcon = (jenis) => {
 const filters = reactive({
   q: route.query.q || '',
   jenis: route.query.jenis || '',
+  durasi: route.query.durasi || '',
   harga_min: route.query.harga_min ? Number(route.query.harga_min) : null,
   harga_max: route.query.harga_max ? Number(route.query.harga_max) : null,
   fasilitas: [],
@@ -621,6 +702,7 @@ watch(
   (newQ) => {
     filters.q = (newQ.q || '').toString()
     filters.jenis = (newQ.jenis || '').toString()
+    filters.durasi = (newQ.durasi || '').toString()
     filters.harga_min = newQ.harga_min ? Number(newQ.harga_min) : null
     filters.harga_max = newQ.harga_max ? Number(newQ.harga_max) : null
     pagination.current_page = 1
@@ -634,7 +716,7 @@ const pagination = reactive({
   total: 0,
   from: 0,
   to: 0,
-  per_page: 12,
+  per_page: 20,
 })
 
 // Count active filters
@@ -642,6 +724,7 @@ const activeFilterCount = computed(() => {
   let count = 0
   if (filters.q) count++
   if (filters.jenis) count++
+  if (filters.durasi) count++
   if (filters.harga_min || filters.harga_max) count++
   if (filters.fasilitas && filters.fasilitas.length > 0) count += filters.fasilitas.length
   if (filters.tersedia) count++
@@ -668,6 +751,11 @@ const setQuickJenis = (val) => {
   onFilterChange()
 }
 
+const setQuickDurasi = (val) => {
+  filters.durasi = val
+  onFilterChange()
+}
+
 const toggleQuickTersedia = () => {
   filters.tersedia = !filters.tersedia
   onFilterChange()
@@ -686,6 +774,7 @@ const applySuggestion = (sug) => {
 const removeFilter = (key, val = null) => {
   if (key === 'q') filters.q = ''
   else if (key === 'jenis') filters.jenis = ''
+  else if (key === 'durasi') filters.durasi = ''
   else if (key === 'harga_max') filters.harga_max = null
   else if (key === 'tersedia') filters.tersedia = false
   else if (key === 'fasilitas' && val) {
@@ -697,6 +786,7 @@ const removeFilter = (key, val = null) => {
 const resetFilters = () => {
   filters.q = ''
   filters.jenis = ''
+  filters.durasi = ''
   filters.harga_max = null
   filters.fasilitas = []
   filters.tersedia = false
@@ -724,16 +814,7 @@ const handleToggleFavorite = (kos) => {
   }
 }
 
-const samplePhotos = [
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBtAMGcNImL28Wkcksd1pB136MBTXtxAeUZZdLwny2E0TfcGGRkdrMA_JR6pVnktaHUu8Ffua13FdN3HdgZd29vhkeFDWM4WJtQJFMuZndi8o1HB2GXyn8ikhIgK45eAlZmqqiEVYkjMe7_m-Cvw0nxPY6cKLGKCrWp2Ch2dtBIlIqQb5pKjNVS1WaRhbnQPFyDftN7_uvVGXkv3Z_JUnsJpPxReDktVkZYw0eJ1YRW7caBLYvFdhslDw',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCOitClHgLDKT01wozYNVTlNFfj9k7oJNfa4q2kNrDk86lv3RxjjBUoPS6XVwSRz1fJt2Njq_q5ULmoPtKJ6tl88vke1gmGCs0RASAks5YEI7qsJO_F2vpf0H79xaVOLcj6daJIZt4_vYQD98RpawFS-fn8uc4Gg8SAZ6U1phc_LSoddYK5bxVMFELhOTo3bzl4rS6xJsZs6VtkRf6E9koZW5_wbWiwXvorevgASvvlZRP5P-63L62c2Q',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCq7lWrhImOr_FOsjNzINLkTN7b_5naoC4qeVNpyv6ugH4fnh9cc_IfxyVcenUHoVsykW_bUzYT96tFdwcpt9ghlRd6ji-wQjUfun67OQOq3T1S6XB2tOmVgvzykn_ra-KV7mRpZLQ09KBeHgpQj_rkik9wD8A8tT5piCUPOvWmwULPLmec2WUaeEHWcK2rVuT-D0jdYE8LleRBoUP8Vwlz6LcasWJw3DEPRxzciDC7dsnsgoobvasOfw',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBTwXv4Xzishf0BXTnGXeJGpf3six-aec8DUjhun4L1wAl49mDNbV4PPm9M7tACxaznDsA8efSHLFZXYg2Y2tqKbz4LG-PnJ_Izg77boMl0DFoZjIyMPJsP7f1m1TOy7WRSf9P9KWaENTrx0Q8oiX4WyyJUG--tFfpvnEr55wG2VWex3vG3bk3Oe7VB2DDfVDL3Hrqc01BGrDlFUw8nmuMIrr03zc8cscfCplekhP_8NAdixMSnIyhjFQ',
-]
-
-const getImageForKos = (id) => {
-  return samplePhotos[(id - 1) % samplePhotos.length]
-}
+const getImageForKos = (kos) => getKosThumbnail(kos)
 
 const formatJenis = (jenis) => {
   if (!jenis) return '-'
@@ -753,15 +834,20 @@ const debounceFetch = () => {
   }, 350)
 }
 
-const fetchKosList = async () => {
-  loading.value = true
+const fetchKosList = async (page = 1, append = false) => {
+  if (append) {
+    loadingMore.value = true
+  } else {
+    loading.value = true
+  }
   try {
     const params = {
-      page: pagination.current_page,
+      page,
       per_page: pagination.per_page,
     }
     if (filters.q) params.q = filters.q
     if (filters.jenis) params.jenis = filters.jenis
+    if (filters.durasi) params.durasi = filters.durasi
     if (filters.harga_min) params.harga_min = filters.harga_min
     if (filters.harga_max) params.harga_max = filters.harga_max
     if (filters.fasilitas && filters.fasilitas.length > 0) params.fasilitas = filters.fasilitas
@@ -769,10 +855,15 @@ const fetchKosList = async () => {
     if (filters.sort) params.sort = filters.sort
 
     const res = await api.get('/kos', { params })
-    kosList.value = res.data.data || []
+    const incomingData = res.data.data || []
+    if (append) {
+      kosList.value = [...kosList.value, ...incomingData]
+    } else {
+      kosList.value = incomingData
+    }
 
     if (res.data?.meta) {
-      pagination.current_page = res.data.meta.current_page || 1
+      pagination.current_page = res.data.meta.current_page || page
       pagination.last_page = res.data.meta.last_page || 1
       pagination.total = res.data.meta.total || 0
       pagination.from = res.data.meta.from || 0
@@ -788,19 +879,14 @@ const fetchKosList = async () => {
     // Abaikan
   } finally {
     loading.value = false
+    loadingMore.value = false
   }
 }
 
-const handlePageChange = (page) => {
-  pagination.current_page = page
-  fetchKosList()
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-}
-
-const handlePerPageChange = (size) => {
-  pagination.per_page = size
-  pagination.current_page = 1
-  fetchKosList()
+const loadMoreKos = () => {
+  if (pagination.current_page >= pagination.last_page || loadingMore.value) return
+  const nextPage = pagination.current_page + 1
+  fetchKosList(nextPage, true)
 }
 
 const fetchFasilitas = async () => {

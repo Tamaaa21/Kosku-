@@ -3,14 +3,18 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Services\ImageOptimizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class UploadController extends Controller
 {
+    public function __construct(
+        protected ImageOptimizationService $imageOptimizationService
+    ) {}
+
     /**
-     * Upload up to 5 images (max 2MB per file) for kos and rooms.
+     * Upload up to 5 images (max 2MB per file) for kos and rooms, auto-converted to WebP.
      */
     public function uploadImages(Request $request): JsonResponse
     {
@@ -28,8 +32,8 @@ class UploadController extends Controller
         $uploadedUrls = [];
 
         foreach ($request->file('images') as $file) {
-            $path = $file->store('uploads', 'public');
-            $uploadedUrls[] = Storage::disk('public')->url($path);
+            $path = $this->imageOptimizationService->storeAsWebp($file, 'uploads', 1600, 1600, 82);
+            $uploadedUrls[] = url('/storage/'.ltrim($path, '/'));
         }
 
         return response()->json([

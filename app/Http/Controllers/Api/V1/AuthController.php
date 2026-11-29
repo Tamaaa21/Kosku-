@@ -10,6 +10,7 @@ use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Resources\UserResource;
 use App\Models\Pengguna;
+use App\Services\ImageOptimizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -21,6 +22,10 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        protected ImageOptimizationService $imageOptimizationService
+    ) {}
+
     /**
      * Register a new user account.
      */
@@ -278,15 +283,16 @@ class AuthController extends Controller
         $pengguna = $request->user();
 
         if ($pengguna->foto) {
-            $oldPath = str_replace(Storage::disk('public')->url(''), '', $pengguna->foto);
-            $oldPath = ltrim($oldPath, '/');
-            if (Storage::disk('public')->exists($oldPath)) {
+            $parsedPath = parse_url($pengguna->foto, PHP_URL_PATH);
+            $oldPath = $parsedPath ? preg_replace('#^/storage/#', '', $parsedPath) : '';
+            $oldPath = ltrim((string) $oldPath, '/');
+            if ($oldPath !== '' && Storage::disk('public')->exists($oldPath)) {
                 Storage::disk('public')->delete($oldPath);
             }
         }
 
-        $path = $request->file('foto')->store('avatars', 'public');
-        $pengguna->foto = Storage::disk('public')->url($path);
+        $path = $this->imageOptimizationService->storeAsWebp($request->file('foto'), 'avatars', 512, 512, 82);
+        $pengguna->foto = url('/storage/'.ltrim($path, '/'));
         $pengguna->save();
 
         return response()->json([

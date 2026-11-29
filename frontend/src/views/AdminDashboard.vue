@@ -1503,15 +1503,15 @@
 
           <!-- Content overlay -->
           <div class="relative z-10 max-w-lg text-left">
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900/60 backdrop-blur-md border border-white/15 text-white text-[11px] font-medium mb-2.5 shadow-sm">
+            <div class="inline-flex items-center gap-1.5 max-w-full px-3 py-1 rounded-full bg-slate-900/65 backdrop-blur-md border border-white/15 text-white text-[11px] font-medium mb-2.5 shadow-sm">
               <PhMapPin :size="14" weight="fill" class="text-amber-400 shrink-0" />
-              <span>{{ currentAdminPreviewBanner?.badge_text || 'Cari kos di seluruh Indonesia' }}</span>
+              <span class="truncate">{{ currentAdminPreviewBanner?.badge_text?.trim() || 'Cari kos di seluruh Indonesia' }}</span>
             </div>
-            <h4 class="text-xl sm:text-2xl font-extrabold text-white leading-tight drop-shadow-sm">
-              {{ currentAdminPreviewBanner?.judul || 'Kos Nyaman, Hidup Lebih Mudah' }}
+            <h4 class="text-xl sm:text-2xl font-extrabold text-white leading-tight drop-shadow-sm line-clamp-2">
+              {{ currentAdminPreviewBanner?.judul?.trim() || 'Kos Nyaman, Hidup Lebih Mudah' }}
             </h4>
-            <p class="text-xs text-slate-200/90 mt-2 line-clamp-2 max-w-md">
-              {{ currentAdminPreviewBanner?.subjudul || 'Temukan kos terbaik sesuai kebutuhanmu.' }}
+            <p class="text-xs text-slate-200/90 mt-2 line-clamp-2 max-w-md whitespace-pre-line">
+              {{ currentAdminPreviewBanner?.subjudul?.trim() || 'Temukan kos terbaik sesuai kebutuhanmu.' }}
             </p>
             <div class="flex items-center gap-1.5 mt-4">
               <button
@@ -3427,6 +3427,7 @@ import BasePagination from '../components/BasePagination.vue'
 import api from '../services/api'
 import { useUiStore } from '../stores/ui'
 import { openWhatsAppChat } from '../utils/whatsapp'
+import { compressImageToWebp } from '../utils/imageCompressor'
 
 const route = useRoute()
 const router = useRouter()
@@ -4377,25 +4378,33 @@ const handleBannerFileUpload = async (e) => {
   const file = e.target.files?.[0]
   if (!file) return
 
-  if (file.size > 2 * 1024 * 1024) {
-    errorMsg.value = 'Ukuran berkas gambar melebihi 2MB. Silakan pilih gambar lain.'
+  if (file.size > 15 * 1024 * 1024) {
+    errorMsg.value = 'Ukuran berkas gambar mentah melebihi 15MB. Silakan pilih gambar lain.'
     return
   }
 
   uploadingBannerImg.value = true
-  const formData = new FormData()
-  formData.append('images[]', file)
 
   try {
+    const optimizedFile = await compressImageToWebp(file, {
+      maxWidth: 1920,
+      maxHeight: 1080,
+      quality: 0.84,
+      maxOutputBytes: 2 * 1024 * 1024,
+    })
+
+    const formData = new FormData()
+    formData.append('images[]', optimizedFile)
+
     const res = await api.post('/uploads/images', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     })
     if (res.data?.urls?.[0]) {
       bannerForm.gambar_url = res.data.urls[0]
-      successMsg.value = 'Gambar berhasil diunggah!'
+      successMsg.value = 'Gambar berhasil dioptimalkan ke WebP dan diunggah!'
     }
   } catch (err) {
-    errorMsg.value = err.response?.data?.message || 'Gagal mengunggah berkas gambar.'
+    errorMsg.value = err.response?.data?.message || err.message || 'Gagal mengunggah berkas gambar.'
   } finally {
     uploadingBannerImg.value = false
     if (e.target) e.target.value = ''

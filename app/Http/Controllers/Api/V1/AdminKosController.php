@@ -23,8 +23,10 @@ class AdminKosController extends Controller
                 'fasilitas:id,nama',
                 'kamar:id,kos_id,nama_kamar,harga,status',
             ])
-            ->withCount('kamar')
+            ->withAvg('ulasan as ulasan_avg_rating', 'rating')
             ->withCount([
+                'ulasan',
+                'kamar',
                 'kamar as kamar_tersedia_count' => fn ($q) => $q->where('status', 'tersedia'),
             ]);
 

@@ -156,24 +156,8 @@
 
           <!-- Action Button (Trigger) -->
           <div class="flex items-center gap-2 pt-1">
-            <button
-              type="button"
-              @click="handleGoogleSignInClick"
-              :disabled="loading"
-              class="flex-1 py-2.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition flex items-center justify-center gap-2 shadow-xs cursor-pointer disabled:opacity-50"
-            >
-              <PhCircleNotch v-if="loading" :size="16" class="animate-spin" />
-              <span>{{ loading ? 'Menghubungkan...' : 'Lanjutkan Akun Google' }}</span>
-            </button>
-
-            <button
-              type="button"
-              @click="isOpen = false"
-              :disabled="loading"
-              class="py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
-            >
-              Batal
-            </button>
+         
+            
           </div>
         </div>
       </div>

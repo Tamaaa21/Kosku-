@@ -96,23 +96,89 @@
 }
 
 html.dark {
+  color-scheme: dark;
   --color-background: #0b1120;
-  --color-on-background: #f8fafc;
-  --color-surface: #1e293b;
-  --color-surface-dim: #0f172a;
-  --color-surface-bright: #334155;
-  --color-surface-container-lowest: #0b1120;
-  --color-surface-container-low: #0f172a;
+  --color-on-background: #f1f5f9;
+  --color-surface: #131c2e;
+  --color-surface-dim: #090e1a;
+  --color-surface-bright: #1e293b;
+  --color-surface-container-lowest: #11192b;
+  --color-surface-container-low: #172136;
   --color-surface-container: #1e293b;
-  --color-surface-container-high: #334155;
-  --color-surface-container-highest: #475569;
-  --color-on-surface: #f8fafc;
+  --color-surface-container-high: #283548;
+  --color-surface-container-highest: #334155;
+  --color-on-surface: #f1f5f9;
   --color-on-surface-variant: #94a3b8;
   --color-inverse-surface: #f8fafc;
   --color-outline: #334155;
   --color-outline-variant: #1e293b;
+  --color-primary-fixed: #0d3a45;
+  --color-on-primary-fixed: #a5f3fc;
+  --color-secondary: #94a3b8;
   --color-secondary-container: #1e293b;
   --color-on-secondary-container: #cbd5e1;
+}
+
+@layer utilities {
+  /* Cohesive dark-mode fallbacks for views with legacy light utility classes */
+  html.dark .bg-white:not([class*="dark:bg-"]):not(.rounded-full.w-1\.5):not(.rounded-full.w-2) {
+    background-color: #11192b;
+  }
+  html.dark .bg-slate-50:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/50:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/60:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/70:not([class*="dark:bg-"]),
+  html.dark .bg-slate-50\/80:not([class*="dark:bg-"]) {
+    background-color: #172136;
+  }
+  html.dark .bg-slate-100:not([class*="dark:bg-"]),
+  html.dark .bg-slate-100\/70:not([class*="dark:bg-"]),
+  html.dark .bg-slate-100\/80:not([class*="dark:bg-"]) {
+    background-color: #1e293b;
+  }
+  html.dark .text-slate-900:not([class*="dark:text-"]),
+  html.dark .text-slate-800:not([class*="dark:text-"]) {
+    color: #f1f5f9;
+  }
+  html.dark .text-slate-700:not([class*="dark:text-"]) {
+    color: #cbd5e1;
+  }
+  html.dark .text-slate-600:not([class*="dark:text-"]) {
+    color: #94a3b8;
+  }
+  html.dark .text-slate-500:not([class*="dark:text-"]) {
+    color: #94a3b8;
+  }
+  html.dark .border-slate-100:not([class*="dark:border-"]),
+  html.dark .border-slate-200:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/80:not([class*="dark:border-"]),
+  html.dark .border-slate-200\/90:not([class*="dark:border-"]) {
+    border-color: #263449;
+  }
+  html.dark .divide-slate-100:not([class*="dark:divide-"]) > :not(:last-child),
+  html.dark .divide-slate-200:not([class*="dark:divide-"]) > :not(:last-child) {
+    border-color: #263449;
+  }
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([class*="bg-transparent"]),
+html.dark select:not([class*="bg-transparent"]),
+html.dark textarea:not([class*="bg-transparent"]) {
+  background-color: #172136;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #64748b;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: #11192b;
+  color: #f1f5f9;
+  border: 1px solid #263449;
 }
 
 @layer base {

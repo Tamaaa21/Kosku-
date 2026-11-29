@@ -350,6 +350,7 @@ import {
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import api from '../services/api'
+import { compressImageToWebp } from '../utils/imageCompressor'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -387,30 +388,38 @@ const formData = ref({
   catatan_verifikasi: '',
 })
 
-// Upload single document helper
+// Upload single document helper (auto-resize & compress to WebP)
 const handleFileUpload = async (event, fieldName) => {
-  const file = event.target.files[0]
+  const file = event.target.files?.[0]
   if (!file) return
 
-  if (file.size > 3 * 1024 * 1024) {
-    ui.error('Ukuran berkas maksimal 3MB.')
+  if (file.size > 15 * 1024 * 1024) {
+    ui.error('Ukuran berkas mentah maksimal 15MB.')
     return
   }
 
-  const uploadData = new FormData()
-  uploadData.append('file', file)
-
   uploading.value = true
   try {
+    const optimizedFile = await compressImageToWebp(file, {
+      maxWidth: 1600,
+      maxHeight: 1600,
+      quality: 0.85,
+      maxOutputBytes: 3 * 1024 * 1024,
+    })
+
+    const uploadData = new FormData()
+    uploadData.append('file', optimizedFile)
+
     const res = await api.post('/pemilik/verification/upload', uploadData, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
     formData.value[fieldName] = res.data.url
-    ui.success('Berkas berhasil diunggah.')
+    ui.success('Berkas berhasil dioptimalkan dan diunggah.')
   } catch (err) {
-    ui.error(err.response?.data?.message || 'Gagal mengunggah berkas.')
+    ui.error(err.response?.data?.message || err.message || 'Gagal mengunggah berkas.')
   } finally {
     uploading.value = false
+    if (event.target) event.target.value = ''
   }
 }
 

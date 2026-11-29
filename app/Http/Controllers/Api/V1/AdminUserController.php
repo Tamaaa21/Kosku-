@@ -111,73 +111,111 @@ class AdminUserController extends Controller
     {
         Carbon::setLocale('id');
 
-        $totalPengguna = Pengguna::count();
-        $totalPencari = Pengguna::where('role', 'pencari')->count();
-        $totalPemilik = Pengguna::where('role', 'pemilik')->count();
-        $penggunaAktif = Pengguna::where('aktif', true)->count();
-        $penggunaNonaktif = Pengguna::where('aktif', false)->count();
-
-        $totalKos = Kos::count();
-        $totalKamar = Kamar::count();
-        $kamarTersedia = Kamar::where('status', 'tersedia')->count();
-        $kamarTerisi = Kamar::where('status', 'terisi')->count();
-        $okupansiRate = $totalKamar > 0 ? round(($kamarTerisi / $totalKamar) * 100, 1) : 0;
-
-        $kosAktif = Kos::whereHas('pemilik', function ($q) {
-            $q->where('status_verifikasi', 'verified')->where('aktif', true);
-        })->count();
-        $kosMenunggu = Kos::whereHas('pemilik', function ($q) {
-            $q->where('status_verifikasi', '!=', 'verified')->orWhere('aktif', false);
-        })->count();
-
-        $totalPemesanan = Pemesanan::count();
-        $pemesananMenunggu = Pemesanan::where('status', 'menunggu')->count();
-        $pemesananDisetujui = Pemesanan::where('status', 'disetujui')->count();
-        $pemesananDitolak = Pemesanan::where('status', 'ditolak')->count();
-        $pemesananDibatalkan = Pemesanan::where('status', 'dibatalkan')->count();
-
-        $totalEstimasiNilai = (int) Pemesanan::where('pemesanan.status', 'disetujui')
-            ->join('kamar', 'pemesanan.kamar_id', '=', 'kamar.id')
-            ->sum('kamar.harga');
-
-        // Growth metrics: Compare current month vs previous month
         $startCurrentPeriod = Carbon::now()->startOfMonth();
         $endCurrentPeriod = Carbon::now();
         $startPreviousPeriod = Carbon::now()->subMonth()->startOfMonth();
         $endPreviousPeriod = Carbon::now()->subMonth()->endOfMonth();
 
-        $currentPenggunaCount = Pengguna::whereBetween('created_at', [$startCurrentPeriod, $endCurrentPeriod])->count();
-        $previousPenggunaCount = Pengguna::whereBetween('created_at', [$startPreviousPeriod, $endPreviousPeriod])->count();
-        $growthPengguna = $this->calculateGrowth($currentPenggunaCount, $previousPenggunaCount);
+        $userStats = Pengguna::query()->selectRaw("
+            COUNT(*) as total_pengguna,
+            SUM(CASE WHEN role = 'pencari' THEN 1 ELSE 0 END) as total_pencari,
+            SUM(CASE WHEN role = 'pemilik' THEN 1 ELSE 0 END) as total_pemilik,
+            SUM(CASE WHEN aktif = 1 THEN 1 ELSE 0 END) as pengguna_aktif,
+            SUM(CASE WHEN aktif = 0 THEN 1 ELSE 0 END) as pengguna_nonaktif,
+            SUM(CASE WHEN role = 'pemilik' AND status_verifikasi = 'pending' THEN 1 ELSE 0 END) as pending_verifikasi,
+            SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as current_count,
+            SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as previous_count
+        ", [$startCurrentPeriod, $endCurrentPeriod, $startPreviousPeriod, $endPreviousPeriod])->first();
 
-        $currentKosCount = Kos::whereBetween('created_at', [$startCurrentPeriod, $endCurrentPeriod])->count();
-        $previousKosCount = Kos::whereBetween('created_at', [$startPreviousPeriod, $endPreviousPeriod])->count();
-        $growthKos = $this->calculateGrowth($currentKosCount, $previousKosCount);
+        $totalPengguna = (int) ($userStats?->total_pengguna ?? 0);
+        $totalPencari = (int) ($userStats?->total_pencari ?? 0);
+        $totalPemilik = (int) ($userStats?->total_pemilik ?? 0);
+        $penggunaAktif = (int) ($userStats?->pengguna_aktif ?? 0);
+        $penggunaNonaktif = (int) ($userStats?->pengguna_nonaktif ?? 0);
+        $pendingVerifikasi = (int) ($userStats?->pending_verifikasi ?? 0);
+        $growthPengguna = $this->calculateGrowth(
+            (int) ($userStats?->current_count ?? 0),
+            (int) ($userStats?->previous_count ?? 0)
+        );
 
-        $currentPemesananCount = Pemesanan::whereBetween('created_at', [$startCurrentPeriod, $endCurrentPeriod])->count();
-        $previousPemesananCount = Pemesanan::whereBetween('created_at', [$startPreviousPeriod, $endPreviousPeriod])->count();
-        $growthPemesanan = $this->calculateGrowth($currentPemesananCount, $previousPemesananCount);
+        $kosStats = Kos::query()->selectRaw("
+            COUNT(*) as total_kos,
+            SUM(CASE WHEN jenis = 'putri' THEN 1 ELSE 0 END) as jenis_putri,
+            SUM(CASE WHEN jenis = 'putra' THEN 1 ELSE 0 END) as jenis_putra,
+            SUM(CASE WHEN jenis = 'campur' THEN 1 ELSE 0 END) as jenis_campur,
+            SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as current_count,
+            SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as previous_count
+        ", [$startCurrentPeriod, $endCurrentPeriod, $startPreviousPeriod, $endPreviousPeriod])->first();
 
-        $currentGmv = (int) Pemesanan::where('pemesanan.status', 'disetujui')
-            ->whereBetween('pemesanan.created_at', [$startCurrentPeriod, $endCurrentPeriod])
-            ->join('kamar', 'pemesanan.kamar_id', '=', 'kamar.id')
-            ->sum('kamar.harga');
-        $previousGmv = (int) Pemesanan::where('pemesanan.status', 'disetujui')
-            ->whereBetween('pemesanan.created_at', [$startPreviousPeriod, $endPreviousPeriod])
-            ->join('kamar', 'pemesanan.kamar_id', '=', 'kamar.id')
-            ->sum('kamar.harga');
-        $growthGmv = $this->calculateGrowth($currentGmv, $previousGmv);
-
+        $totalKos = (int) ($kosStats?->total_kos ?? 0);
+        $growthKos = $this->calculateGrowth(
+            (int) ($kosStats?->current_count ?? 0),
+            (int) ($kosStats?->previous_count ?? 0)
+        );
         $kosJenis = [
-            'putri' => Kos::where('jenis', 'putri')->count(),
-            'putra' => Kos::where('jenis', 'putra')->count(),
-            'campur' => Kos::where('jenis', 'campur')->count(),
+            'putri' => (int) ($kosStats?->jenis_putri ?? 0),
+            'putra' => (int) ($kosStats?->jenis_putra ?? 0),
+            'campur' => (int) ($kosStats?->jenis_campur ?? 0),
         ];
+
+        $kamarStats = Kamar::query()->selectRaw("
+            COUNT(*) as total_kamar,
+            SUM(CASE WHEN status = 'tersedia' THEN 1 ELSE 0 END) as kamar_tersedia,
+            SUM(CASE WHEN status = 'terisi' THEN 1 ELSE 0 END) as kamar_terisi
+        ")->first();
+
+        $totalKamar = (int) ($kamarStats?->total_kamar ?? 0);
+        $kamarTersedia = (int) ($kamarStats?->kamar_tersedia ?? 0);
+        $kamarTerisi = (int) ($kamarStats?->kamar_terisi ?? 0);
+        $okupansiRate = $totalKamar > 0 ? round(($kamarTerisi / $totalKamar) * 100, 1) : 0;
+
+        $kosAktif = Kos::whereHas('pemilik', function ($q) {
+            $q->where('status_verifikasi', 'verified')->where('aktif', true);
+        })->count();
+        $kosMenunggu = max(0, $totalKos - $kosAktif);
+
+        $bookingStats = Pemesanan::query()->selectRaw("
+            COUNT(*) as total_pemesanan,
+            SUM(CASE WHEN status = 'menunggu' THEN 1 ELSE 0 END) as pemesanan_menunggu,
+            SUM(CASE WHEN status = 'disetujui' THEN 1 ELSE 0 END) as pemesanan_disetujui,
+            SUM(CASE WHEN status = 'ditolak' THEN 1 ELSE 0 END) as pemesanan_ditolak,
+            SUM(CASE WHEN status = 'dibatalkan' THEN 1 ELSE 0 END) as pemesanan_dibatalkan,
+            SUM(CASE WHEN durasi_tipe = 'harian' THEN 1 ELSE 0 END) as durasi_harian,
+            SUM(CASE WHEN durasi_tipe = 'mingguan' THEN 1 ELSE 0 END) as durasi_mingguan,
+            SUM(CASE WHEN durasi_tipe = 'bulanan' THEN 1 ELSE 0 END) as durasi_bulanan,
+            SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as current_count,
+            SUM(CASE WHEN created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as previous_count
+        ", [$startCurrentPeriod, $endCurrentPeriod, $startPreviousPeriod, $endPreviousPeriod])->first();
+
+        $totalPemesanan = (int) ($bookingStats?->total_pemesanan ?? 0);
+        $pemesananMenunggu = (int) ($bookingStats?->pemesanan_menunggu ?? 0);
+        $pemesananDisetujui = (int) ($bookingStats?->pemesanan_disetujui ?? 0);
+        $pemesananDitolak = (int) ($bookingStats?->pemesanan_ditolak ?? 0);
+        $pemesananDibatalkan = (int) ($bookingStats?->pemesanan_dibatalkan ?? 0);
+        $growthPemesanan = $this->calculateGrowth(
+            (int) ($bookingStats?->current_count ?? 0),
+            (int) ($bookingStats?->previous_count ?? 0)
+        );
+
+        $gmvStats = Pemesanan::where('pemesanan.status', 'disetujui')
+            ->join('kamar', 'pemesanan.kamar_id', '=', 'kamar.id')
+            ->selectRaw('
+                COALESCE(SUM(kamar.harga), 0) as total_gmv,
+                COALESCE(SUM(CASE WHEN pemesanan.created_at BETWEEN ? AND ? THEN kamar.harga ELSE 0 END), 0) as current_gmv,
+                COALESCE(SUM(CASE WHEN pemesanan.created_at BETWEEN ? AND ? THEN kamar.harga ELSE 0 END), 0) as previous_gmv
+            ', [$startCurrentPeriod, $endCurrentPeriod, $startPreviousPeriod, $endPreviousPeriod])
+            ->first();
+
+        $totalEstimasiNilai = (int) ($gmvStats?->total_gmv ?? 0);
+        $growthGmv = $this->calculateGrowth(
+            (int) ($gmvStats?->current_gmv ?? 0),
+            (int) ($gmvStats?->previous_gmv ?? 0)
+        );
 
         // 7 days daily booking trends with intelligent auto window or explicit range
         $range = $request->query('range', 'auto');
         $hasBookingsInLast7Days = Pemesanan::where('created_at', '>=', Carbon::today()->subDays(6))->exists();
-        $latestBookingDate = Pemesanan::latest('created_at')->value('created_at');
+        $latestBookingDate = $hasBookingsInLast7Days ? null : Pemesanan::latest('created_at')->value('created_at');
 
         if ($range === '7d' || ($range === 'auto' && $hasBookingsInLast7Days)) {
             $endDate = Carbon::today();
@@ -191,12 +229,20 @@ class AdminUserController extends Controller
             $startDate = Carbon::today()->subDays(6);
         }
 
+        $dailyRows = Pemesanan::query()
+            ->whereBetween('created_at', [$startDate->copy()->startOfDay(), $endDate->copy()->endOfDay()])
+            ->selectRaw("DATE(created_at) as tanggal, COUNT(*) as total, SUM(CASE WHEN status = 'disetujui' THEN 1 ELSE 0 END) as disetujui")
+            ->groupBy('tanggal')
+            ->get()
+            ->keyBy('tanggal');
+
         $dailyBookings = [];
         $cursor = $startDate->copy();
         while ($cursor <= $endDate) {
             $dateStr = $cursor->format('Y-m-d');
-            $count = Pemesanan::whereDate('created_at', $dateStr)->count();
-            $disetujui = Pemesanan::whereDate('created_at', $dateStr)->where('status', 'disetujui')->count();
+            $row = $dailyRows->get($dateStr);
+            $count = (int) ($row?->total ?? 0);
+            $disetujui = (int) ($row?->disetujui ?? 0);
             $dailyBookings[] = [
                 'tanggal' => $dateStr,
                 'label' => $cursor->translatedFormat('d M'),
@@ -212,12 +258,11 @@ class AdminUserController extends Controller
         $currentPeriodName = Carbon::now()->translatedFormat('F Y');
 
         $distribusiDurasi = [
-            'harian' => Pemesanan::where('durasi_tipe', 'harian')->count(),
-            'mingguan' => Pemesanan::where('durasi_tipe', 'mingguan')->count(),
-            'bulanan' => Pemesanan::where('durasi_tipe', 'bulanan')->count(),
+            'harian' => (int) ($bookingStats?->durasi_harian ?? 0),
+            'mingguan' => (int) ($bookingStats?->durasi_mingguan ?? 0),
+            'bulanan' => (int) ($bookingStats?->durasi_bulanan ?? 0),
         ];
 
-        $pendingVerifikasi = Pengguna::where('role', 'pemilik')->where('status_verifikasi', 'pending')->count();
         $perluTindakan = [
             'verifikasi_pemilik' => $pendingVerifikasi,
             'pemesanan_menunggu' => $pemesananMenunggu,

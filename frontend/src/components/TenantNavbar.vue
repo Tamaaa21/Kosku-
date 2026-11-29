@@ -4,12 +4,16 @@
     :class="
       isTransparent
         ? 'bg-transparent border-b border-transparent shadow-none'
-        : 'bg-white/95 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] border-b border-slate-100'
+        : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] dark:shadow-[0_1px_12px_rgba(0,0,0,0.35)] border-b border-slate-100 dark:border-slate-800'
     "
   >
-    <div class="h-16 max-w-7xl mx-auto px-margin flex items-center justify-between gap-space-md">
-      <!-- Logo Brand (Kostara) -->
-      <router-link to="/" class="flex items-center gap-2 group">
+    <div class="h-16 max-w-7xl mx-auto px-margin flex items-center justify-between gap-2 sm:gap-space-md">
+      <!-- Logo Brand (Kostara) - Hidden on Mobile when Search Bar is Active in Navbar -->
+      <router-link
+        to="/"
+        class="items-center gap-2 group transition-all shrink-0"
+        :class="shouldShowNavbarSearch ? 'hidden md:flex' : 'flex'"
+      >
         <img
           :src="logoUrl"
           alt="Kostara Logo"
@@ -22,7 +26,10 @@
       </router-link>
 
       <!-- Center Area: Standard Navigation Menu OR Rukita Floating Search Bar on Scroll -->
-      <div class="flex-1 flex items-center justify-center max-w-2xl px-2">
+      <div
+        class="flex-1 flex items-center justify-center transition-all"
+        :class="shouldShowNavbarSearch ? 'w-full max-w-full md:max-w-2xl px-0 sm:px-2' : 'max-w-2xl px-2'"
+      >
         <transition
           enter-active-class="transition duration-200 ease-out"
           enter-from-class="opacity-0 scale-95"
@@ -40,7 +47,7 @@
               :class="
                 isTransparent
                   ? 'text-white font-bold'
-                  : ($route.path === '/' ? 'text-primary font-bold' : 'text-slate-600 hover:text-slate-900')
+                  : ($route.path === '/' ? 'text-primary dark:text-cyan-400 font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white')
               "
             >
               <span>Beranda</span>
@@ -57,7 +64,7 @@
               :class="
                 isTransparent
                   ? ($route.path === '/kos' ? 'text-white font-bold' : 'text-white/85 hover:text-white')
-                  : ($route.path === '/kos' ? 'text-primary font-bold' : 'text-slate-600 hover:text-slate-900')
+                  : ($route.path === '/kos' ? 'text-primary dark:text-cyan-400 font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white')
               "
             >
               <span>Cari Kos</span>
@@ -74,7 +81,7 @@
               :class="
                 isTransparent
                   ? ($route.path === '/peta' ? 'text-white font-bold' : 'text-white/85 hover:text-white')
-                  : ($route.path === '/peta' ? 'text-primary font-bold' : 'text-slate-600 hover:text-slate-900')
+                  : ($route.path === '/peta' ? 'text-primary dark:text-cyan-400 font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white')
               "
             >
               <span>Peta Lokasi</span>
@@ -88,14 +95,20 @@
             <router-link
               v-if="auth.isAuthenticated"
               to="/pesanan"
-              class="relative py-1 text-sm font-medium transition-colors"
+              class="relative py-1 text-sm font-medium transition-colors flex items-center gap-1.5"
               :class="
                 isTransparent
                   ? ($route.path.startsWith('/pesanan') ? 'text-white font-bold' : 'text-white/85 hover:text-white')
-                  : ($route.path.startsWith('/pesanan') ? 'text-primary font-bold' : 'text-slate-600 hover:text-slate-900')
+                  : ($route.path.startsWith('/pesanan') ? 'text-primary dark:text-cyan-400 font-bold' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white')
               "
             >
               <span>Pesanan</span>
+              <span
+                v-if="notificationStore.pendingBookingsCount > 0"
+                class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 leading-tight shadow-xs animate-pulse"
+              >
+                {{ notificationStore.pendingBookingsCount }}
+              </span>
               <span
                 v-if="$route.path.startsWith('/pesanan')"
                 class="absolute -bottom-1 left-0 right-0 h-0.5 rounded-full"
@@ -107,23 +120,23 @@
           <!-- 2. Rukita Floating Search Bar (Appears when scrolled down on / or /kos) -->
           <div
             v-else
-            class="flex items-center w-full max-w-xl bg-white rounded-full border border-slate-200/90 shadow-sm hover:shadow-md transition-all duration-300 p-1 pl-3"
+            class="flex items-center w-full max-w-xl bg-white dark:bg-slate-800 rounded-full border border-slate-200/90 dark:border-slate-700 shadow-sm hover:shadow-md transition-all duration-300 p-1 pl-3"
           >
             <!-- Search Text Input -->
             <div class="flex-1 flex items-center gap-2 min-w-0 pr-1 sm:pr-2">
-              <PhMagnifyingGlass :size="16" weight="bold" class="text-primary shrink-0" />
+              <PhMagnifyingGlass :size="16" weight="bold" class="text-primary dark:text-cyan-400 shrink-0" />
               <input
                 v-model="navSearchQuery"
                 @keydown.enter="executeNavbarSearch"
                 type="text"
                 placeholder="Cari lokasi, nama kos, atau kampus..."
-                class="w-full text-xs font-medium text-slate-800 placeholder:text-slate-400 bg-transparent border-none outline-none focus:ring-0 p-0"
+                class="w-full text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-transparent border-none outline-none focus:ring-0 p-0"
               />
               <button
                 v-if="navSearchQuery"
                 @click="navSearchQuery = ''; executeNavbarSearch()"
                 type="button"
-                class="p-0.5 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                class="p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-full cursor-pointer"
                 title="Hapus"
               >
                 <PhX :size="12" weight="bold" />
@@ -131,15 +144,15 @@
             </div>
 
             <!-- Divider -->
-            <div class="hidden sm:block w-px h-5 bg-slate-200 shrink-0"></div>
+            <div class="hidden sm:block w-px h-5 bg-slate-200 dark:bg-slate-700 shrink-0"></div>
 
             <!-- Tipe Kos Popover Dropdown -->
             <div ref="navJenisDropdownRef" class="relative hidden sm:block">
               <button
                 type="button"
                 @click.stop="toggleNavDropdown('jenis')"
-                class="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full hover:bg-slate-100 text-slate-700 transition cursor-pointer select-none"
-                :class="{ 'bg-primary/10 text-primary': navActiveDropdown === 'jenis' || navSelectedJenis }"
+                class="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer select-none"
+                :class="{ 'bg-primary/10 dark:bg-primary/20 text-primary dark:text-cyan-400': navActiveDropdown === 'jenis' || navSelectedJenis }"
               >
                 <span class="max-w-[85px] truncate">{{ getJenisLabel(navSelectedJenis) }}</span>
                 <PhCaretDown
@@ -183,15 +196,15 @@
             </div>
 
             <!-- Divider -->
-            <div class="hidden sm:block w-px h-5 bg-slate-200 shrink-0"></div>
+            <div class="hidden sm:block w-px h-5 bg-slate-200 dark:bg-slate-700 shrink-0"></div>
 
             <!-- Budget Popover Dropdown -->
             <div ref="navPriceDropdownRef" class="relative hidden sm:block">
               <button
                 type="button"
                 @click.stop="toggleNavDropdown('price')"
-                class="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full hover:bg-slate-100 text-slate-700 transition cursor-pointer select-none"
-                :class="{ 'bg-primary/10 text-primary': navActiveDropdown === 'price' || navSelectedPrice }"
+                class="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer select-none"
+                :class="{ 'bg-primary/10 dark:bg-primary/20 text-primary dark:text-cyan-400': navActiveDropdown === 'price' || navSelectedPrice }"
               >
                 <span class="max-w-[95px] truncate">{{ getPriceLabel(navSelectedPrice) }}</span>
                 <PhCaretDown
@@ -247,8 +260,11 @@
         </transition>
       </div>
 
-      <!-- Right Action / User Profile -->
-      <div class="flex items-center gap-1.5 md:gap-2.5">
+      <!-- Right Action / User Profile - Hidden on Mobile when Search Bar is Active in Navbar -->
+      <div
+        class="items-center gap-1.5 md:gap-2.5 shrink-0"
+        :class="shouldShowNavbarSearch ? 'hidden md:flex' : 'flex'"
+      >
         <!-- Dark Mode Toggle Button -->
         <DarkModeToggle :is-transparent="isTransparent" />
 
@@ -306,7 +322,7 @@
                 class="absolute right-0 mt-2.5 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 py-2 z-[1060] overflow-hidden text-left"
               >
                 <!-- Mini User Info Header -->
-                <div class="px-4 py-3 bg-gradient-to-br from-slate-50 to-blue-50/40 border-b border-slate-100 flex items-center gap-3">
+                <div class="px-4 py-3 bg-gradient-to-br from-slate-50 to-blue-50/40 dark:from-slate-800/80 dark:to-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-3">
                   <div class="w-10 h-10 rounded-full bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-sm uppercase overflow-hidden shrink-0 shadow-2xs">
                     <img v-if="auth.user?.foto" :src="auth.user.foto" :alt="auth.user?.nama" class="w-full h-full object-cover" />
                     <span v-else-if="auth.user?.nama">{{ auth.user.nama.charAt(0).toUpperCase() }}</span>
@@ -381,14 +397,14 @@
                 <!-- Divider -->
                 <div class="border-t border-slate-100 my-1"></div>
 
-                <!-- 4. Logout Button -->
+                  <!-- 4. Logout Button -->
                 <div class="px-1.5 py-0.5">
                   <button
                     @click="handleProfileLogout"
                     type="button"
-                    class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
                   >
-                    <div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <div class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center">
                       <PhSignOut :size="16" weight="bold" />
                     </div>
                     <span>Keluar (Logout)</span>
@@ -433,6 +449,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useFavoritesStore } from '../stores/favorites'
 import { useUiStore } from '../stores/ui'
+import { useNotificationStore } from '../stores/notification'
 import NotificationDropdown from './NotificationDropdown.vue'
 import DarkModeToggle from './DarkModeToggle.vue'
 import logoUrl from '../assets/logo.png'
@@ -454,6 +471,7 @@ import {
 const auth = useAuthStore()
 const favoritesStore = useFavoritesStore()
 const ui = useUiStore()
+const notificationStore = useNotificationStore()
 const router = useRouter()
 const route = useRoute()
 

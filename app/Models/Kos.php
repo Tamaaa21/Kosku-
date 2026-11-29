@@ -65,6 +65,18 @@ class Kos extends Model
 
     public function getRatingRataRataAttribute(): ?float
     {
+        if (array_key_exists('ulasan_avg_rating', $this->attributes)) {
+            $avg = $this->attributes['ulasan_avg_rating'];
+
+            return $avg !== null ? round((float) $avg, 1) : null;
+        }
+
+        if ($this->relationLoaded('ulasan')) {
+            $avg = $this->ulasan->avg('rating');
+
+            return $avg !== null ? round((float) $avg, 1) : null;
+        }
+
         $avg = $this->ulasan()->avg('rating');
 
         return $avg !== null ? round((float) $avg, 1) : null;
@@ -72,6 +84,14 @@ class Kos extends Model
 
     public function getUlasanCountAttribute(): int
     {
+        if (array_key_exists('ulasan_count', $this->attributes)) {
+            return (int) $this->attributes['ulasan_count'];
+        }
+
+        if ($this->relationLoaded('ulasan')) {
+            return $this->ulasan->count();
+        }
+
         return (int) $this->ulasan()->count();
     }
 

@@ -93,16 +93,7 @@
         </router-link>
       </p>
 
-      <!-- Portal Administrator Link at Footer -->
-      <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
-        <router-link
-          to="/admin/login"
-          class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
-        >
-          <PhShield :size="14" weight="bold" />
-          <span>Portal Khusus Administrator &rarr;</span>
-        </router-link>
-      </div>
+     
     </div>
   </div>
 </template>

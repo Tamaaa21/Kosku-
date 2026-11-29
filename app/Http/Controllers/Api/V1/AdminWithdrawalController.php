@@ -4,17 +4,18 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\PenarikanDana;
+use App\Services\ImageOptimizationService;
 use App\Services\WalletService;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class AdminWithdrawalController extends Controller
 {
     public function __construct(
-        protected WalletService $walletService
+        protected WalletService $walletService,
+        protected ImageOptimizationService $imageOptimizationService
     ) {}
 
     /**
@@ -107,8 +108,8 @@ class AdminWithdrawalController extends Controller
 
         $buktiPath = null;
         if ($request->hasFile('bukti_transfer')) {
-            $path = $request->file('bukti_transfer')->store('bukti-transfer', 'public');
-            $buktiPath = Storage::url($path);
+            $path = $this->imageOptimizationService->storeAsWebp($request->file('bukti_transfer'), 'bukti-transfer', 1600, 1600, 84);
+            $buktiPath = url('/storage/'.ltrim($path, '/'));
         } elseif (! empty($validated['bukti_transfer_ref'])) {
             $buktiPath = $validated['bukti_transfer_ref'];
         }

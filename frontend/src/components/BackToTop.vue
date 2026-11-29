@@ -17,7 +17,7 @@
       <button
         @click="scrollToTop"
         type="button"
-        class="group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/95 backdrop-blur-md text-[#017E91] border border-slate-200/90 shadow-md hover:shadow-xl hover:bg-[#017E91] hover:text-white hover:border-[#017E91] transition-all duration-300 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#017E91]/40"
+        class="group relative flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/95 dark:bg-slate-800/95 backdrop-blur-md text-[#017E91] dark:text-cyan-400 border border-slate-200/90 dark:border-slate-700 shadow-md hover:shadow-xl hover:bg-[#017E91] dark:hover:bg-primary hover:text-white hover:border-[#017E91] transition-all duration-300 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#017E91]/40"
         aria-label="Kembali ke atas halaman"
         title="Kembali ke atas"
       >

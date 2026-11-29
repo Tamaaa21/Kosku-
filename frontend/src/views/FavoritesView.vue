@@ -86,7 +86,10 @@
             <img
               :src="getImageForKos(kos)"
               :alt="kos.nama"
+              loading="lazy"
+              decoding="async"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              @error="onImageError($event, kos.id)"
             />
             <div class="absolute top-3 left-3 flex items-center gap-1.5">
               <GenderBadge :jenis="kos.jenis" />
@@ -174,6 +177,7 @@ import { useAuthStore } from '../stores/auth'
 import { useFavoritesStore } from '../stores/favorites'
 import { useUiStore } from '../stores/ui'
 import GenderBadge from '../components/GenderBadge.vue'
+import { getKosThumbnail, getFallbackKosPhoto } from '../utils/media'
 import {
   PhHeart,
   PhHeartBreak,
@@ -189,19 +193,10 @@ const auth = useAuthStore()
 const favoritesStore = useFavoritesStore()
 const ui = useUiStore()
 
-const samplePhotos = [
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBtAMGcNImL28Wkcksd1pB136MBTXtxAeUZZdLwny2E0TfcGGRkdrMA_JR6pVnktaHUu8Ffua13FdN3HdgZd29vhkeFDWM4WJtQJFMuZndi8o1HB2GXyn8ikhIgK45eAlZmqqiEVYkjMe7_m-Cvw0nxPY6cKLGKCrWp2Ch2dtBIlIqQb5pKjNVS1WaRhbnQPFyDftN7_uvVGXkv3Z_JUnsJpPxReDktVkZYw0eJ1YRW7caBLYvFdhslDw',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCOitClHgLDKT01wozYNVTlNFfj9k7oJNfa4q2kNrDk86lv3RxjjBUoPS6XVwSRz1fJt2Njq_q5ULmoPtKJ6tl88vke1gmGCs0RASAks5YEI7qsJO_F2vpf0H79xaVOLcj6daJIZt4_vYQD98RpawFS-fn8uc4Gg8SAZ6U1phc_LSoddYK5bxVMFELhOTo3bzl4rS6xJsZs6VtkRf6E9koZW5_wbWiwXvorevgASvvlZRP5P-63L62c2Q',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCq7lWrhImOr_FOsjNzINLkTN7b_5naoC4qeVNpyv6ugH4fnh9cc_IfxyVcenUHoVsykW_bUzYT96tFdwcpt9ghlRd6ji-wQjUfun67OQOq3T1S6XB2tOmVgvzykn_ra-KV7mRpZLQ09KBeHgpQj_rkik9wD8A8tT5piCUPOvWmwULPLmec2WUaeEHWcK2rVuT-D0jdYE8LleRBoUP8Vwlz6LcasWJw3DEPRxzciDC7dsnsgoobvasOfw',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBTwXv4Xzishf0BXTnGXeJGpf3six-aec8DUjhun4L1wAl49mDNbV4PPm9M7tACxaznDsA8efSHLFZXYg2Y2tqKbz4LG-PnJ_Izg77boMl0DFoZjIyMPJsP7f1m1TOy7WRSf9P9KWaENTrx0Q8oiX4WyyJUG--tFfpvnEr55wG2VWex3vG3bk3Oe7VB2DDfVDL3Hrqc01BGrDlFUw8nmuMIrr03zc8cscfCplekhP_8NAdixMSnIyhjFQ',
-]
+const getImageForKos = (kos) => getKosThumbnail(kos)
 
-const getImageForKos = (kos) => {
-  if (kos.foto && Array.isArray(kos.foto) && kos.foto.length > 0) {
-    return kos.foto[0]
-  }
-  const idNum = Math.max(Number(kos.id) || 1, 1)
-  return samplePhotos[(idNum - 1) % samplePhotos.length]
+const onImageError = (event, id) => {
+  event.target.src = getFallbackKosPhoto(id)
 }
 
 const formatRupiah = (val) => {

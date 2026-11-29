@@ -883,6 +883,7 @@ import LocationPickerMap from '../components/LocationPickerMap.vue'
 import GenderBadge from '../components/GenderBadge.vue'
 import BasePagination from '../components/BasePagination.vue'
 import { useUiStore } from '../stores/ui'
+import { resolveImageUrl } from '../utils/media'
 
 const auth = useAuthStore()
 const ui = useUiStore()
@@ -969,15 +970,6 @@ const addCustomRule = () => {
 
 const removeRule = (idx) => {
   formData.value.peraturan.splice(idx, 1)
-}
-
-const resolveImageUrl = (url) => {
-  if (!url) return ''
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  const baseBackend = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '')
-    : 'https://backend-kos.ddev.site'
-  return `${baseBackend}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
 const fetchKos = async (page = null) => {

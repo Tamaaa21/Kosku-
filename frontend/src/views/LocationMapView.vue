@@ -105,9 +105,12 @@
           <div class="flex gap-3">
             <div class="relative w-24 h-24 rounded-lg overflow-hidden shrink-0 bg-surface-container">
               <img
-                :src="getImageForKos(kos.id)"
+                :src="getImageForKos(kos)"
                 :alt="kos.nama"
+                loading="lazy"
+                decoding="async"
                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                @error="(e) => { e.target.src = getFallbackKosPhoto(kos.id) }"
               />
               <GenderBadge :jenis="kos.jenis" size="sm" class="absolute top-1.5 left-1.5" />
             </div>
@@ -222,6 +225,7 @@ import {
 import GenderBadge from '../components/GenderBadge.vue'
 import api from '../services/api'
 import { getGoogleMapsUrl } from '../utils/whatsapp'
+import { getKosThumbnail, getFallbackKosPhoto } from '../utils/media'
 
 const router = useRouter()
 
@@ -235,15 +239,7 @@ const mobileView = ref('list') // 'list' | 'map'
 let map = null
 const markers = new Map()
 
-const samplePhotos = [
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuBtAMGcNImL28Wkcksd1pB136MBTXtxAeUZZdLwny2E0TfcGGRkdrMA_JR6pVnktaHUu8Ffua13FdN3HdgZd29vhkeFDWM4WJtQJFMuZndi8o1HB2GXyn8ikhIgK45eAlZmqqiEVYkjMe7_m-Cvw0nxPY6cKLGKCrWp2Ch2dtBIlIqQb5pKjNVS1WaRhbnQPFyDftN7_uvVGXkv3Z_JUnsJpPxReDktVkZYw0eJ1YRW7caBLYvFdhslDw',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCOitClHgLDKT01wozYNVTlNFfj9k7oJNfa4q2kNrDk86lv3RxjjBUoPS6XVwSRz1fJt2Njq_q5ULmoPtKJ6tl88vke1gmGCs0RASAks5YEI7qsJO_F2vpf0H79xaVOLcj6daJIZt4_vYQD98RpawFS-fn8uc4Gg8SAZ6U1phc_LSoddYK5bxVMFELhOTo3bzl4rS6xJsZs6VtkRf6E9koZW5_wbWiwXvorevgASvvlZRP5P-63L62c2Q',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCq7lWrhImOr_FOsjNzINLkTN7b_5naoC4qeVNpyv6ugH4fnh9cc_IfxyVcenUHoVsykW_bUzYT96tFdwcpt9ghlRd6ji-wQjUfun67OQOq3T1S6XB2tOmVgvzykn_ra-KV7mRpZLQ09KBeHgpQj_rkik9wD8A8tT5piCUPOvWmwULPLmec2WUaeEHWcK2rVuT-D0jdYE8LleRBoUP8Vwlz6LcasWJw3DEPRxzciDC7dsnsgoobvasOfw',
-]
-
-const getImageForKos = (id) => {
-  return samplePhotos[(id - 1) % samplePhotos.length]
-}
+const getImageForKos = (kos) => getKosThumbnail(kos)
 
 const formatJenis = (jenis) => {
   if (!jenis) return '-'

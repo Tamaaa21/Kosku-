@@ -13,6 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 
 class KosController extends Controller
@@ -29,7 +30,14 @@ class KosController extends Controller
      */
     public function index(Request $request): AnonymousResourceCollection
     {
-        $query = Kos::query()->with(['pemilik', 'fasilitas', 'kamar']);
+        $query = Kos::query()
+            ->with(['pemilik', 'fasilitas', 'kamar'])
+            ->withAvg('ulasan as ulasan_avg_rating', 'rating')
+            ->withCount([
+                'ulasan',
+                'kamar',
+                'kamar as kamar_tersedia_count' => fn ($q) => $q->where('status', 'tersedia'),
+            ]);
 
         // Filter: pencarian teks nama atau alamat (q)
         if ($request->filled('q')) {
@@ -59,6 +67,29 @@ class KosController extends Controller
             $query->where('jenis', $request->input('jenis'));
         }
 
+        // Filter: durasi sewa (harian, mingguan, bulanan)
+        if ($request->filled('durasi') && $request->input('durasi') !== 'all') {
+            $durasi = strtolower((string) $request->input('durasi'));
+            if (in_array($durasi, ['harian', 'mingguan', 'bulanan'], true)) {
+                $query->where(function ($q) use ($durasi) {
+                    $q->whereJsonContains('durasi_sewa', $durasi)
+                        ->orWhereHas('kamar', function ($kq) use ($durasi) {
+                            $kq->whereJsonContains('durasi_sewa', $durasi);
+                        });
+
+                    if ($durasi === 'harian') {
+                        $q->orWhere('harga_harian', '>', 0)
+                            ->orWhereHas('kamar', fn ($kq) => $kq->where('harga_harian', '>', 0));
+                    } elseif ($durasi === 'mingguan') {
+                        $q->orWhere('harga_mingguan', '>', 0)
+                            ->orWhereHas('kamar', fn ($kq) => $kq->where('harga_mingguan', '>', 0));
+                    } elseif ($durasi === 'bulanan') {
+                        $q->orWhereNull('durasi_sewa');
+                    }
+                });
+            }
+        }
+
         // Filter: fasilitas (array of IDs)
         if ($request->filled('fasilitas')) {
             $fasilitasIds = (array) $request->input('fasilitas');
@@ -81,13 +112,21 @@ class KosController extends Controller
             $query->where('pemilik_id', $request->input('pemilik_id'));
         }
 
-        $perPage = min(max((int) $request->input('per_page', 12), 1), 100);
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 100);
 
         // Jika terdapat parameter koordinat lokasi pengguna (latitude & longitude)
         if ($request->filled('latitude') && $request->filled('longitude')) {
             $userLat = (float) $request->input('latitude');
             $userLon = (float) $request->input('longitude');
             $radius = $request->filled('radius') ? (float) $request->input('radius') : null;
+
+            if ($radius !== null && $radius > 0) {
+                $latDelta = $radius / 111.0;
+                $cosLat = max(abs(cos(deg2rad($userLat))), 0.01);
+                $lonDelta = $radius / (111.0 * $cosLat);
+                $query->whereBetween('latitude', [$userLat - $latDelta, $userLat + $latDelta])
+                    ->whereBetween('longitude', [$userLon - $lonDelta, $userLon + $lonDelta]);
+            }
 
             $allResults = $query->get()->map(function (Kos $kos) use ($userLat, $userLon) {
                 if ($kos->latitude !== null && $kos->longitude !== null) {
@@ -144,10 +183,10 @@ class KosController extends Controller
             'harga_desc' => $query->orderBy('harga', 'desc'),
             'nama_asc' => $query->orderBy('nama', 'asc'),
             'nama_desc' => $query->orderBy('nama', 'desc'),
-            'kamar_asc' => $query->withCount('kamar')->orderBy('kamar_count', 'asc'),
-            'kamar_desc' => $query->withCount('kamar')->orderByDesc('kamar_count'),
+            'kamar_asc' => $query->orderBy('kamar_count', 'asc'),
+            'kamar_desc' => $query->orderByDesc('kamar_count'),
             'oldest' => $query->oldest(),
-            'rating_desc' => $query->withAvg('ulasan', 'rating')->orderByDesc('ulasan_avg_rating'),
+            'rating_desc' => $query->orderByDesc('ulasan_avg_rating'),
             'id_asc' => $query->orderBy('id', 'asc'),
             'latest' => $query->latest(),
             default => $query->latest(),
@@ -157,12 +196,13 @@ class KosController extends Controller
         if ($request->filled('pemilik_id')) {
             $pemilikId = (int) $request->input('pemilik_id');
             $totalKos = Kos::where('pemilik_id', $pemilikId)->count();
-            $totalKamar = Kamar::whereHas('kos', fn ($q) => $q->where('pemilik_id', $pemilikId))->count();
-            $totalKamarTerisi = Kamar::whereHas('kos', fn ($q) => $q->where('pemilik_id', $pemilikId))->where('status', 'terisi')->count();
+            $kamarStats = Kamar::whereHas('kos', fn ($q) => $q->where('pemilik_id', $pemilikId))
+                ->selectRaw("COUNT(*) as total_kamar, SUM(CASE WHEN status = 'terisi' THEN 1 ELSE 0 END) as total_terisi")
+                ->first();
             $additionalMeta['counts'] = [
                 'total_kos' => $totalKos,
-                'total_kamar' => $totalKamar,
-                'total_kamar_terisi' => $totalKamarTerisi,
+                'total_kamar' => (int) ($kamarStats?->total_kamar ?? 0),
+                'total_kamar_terisi' => (int) ($kamarStats?->total_terisi ?? 0),
             ];
         }
 
@@ -230,6 +270,7 @@ class KosController extends Controller
 
         if (! empty($validated['fasilitas_ids'])) {
             $kos->fasilitas()->sync($validated['fasilitas_ids']);
+            Cache::forget('facilities.index');
         }
 
         $kos->load(['pemilik', 'fasilitas', 'kamar']);
@@ -252,7 +293,10 @@ class KosController extends Controller
                 $query->orderByRaw("CASE WHEN status = 'tersedia' THEN 0 ELSE 1 END")->orderBy('id', 'asc');
             },
             'ulasan.pengguna',
-        ])->findOrFail($id);
+        ])
+            ->withAvg('ulasan as ulasan_avg_rating', 'rating')
+            ->withCount('ulasan')
+            ->findOrFail($id);
 
         return response()->json([
             'data' => new KosResource($kos),
@@ -288,6 +332,7 @@ class KosController extends Controller
 
         if (isset($validated['fasilitas_ids'])) {
             $kos->fasilitas()->sync($validated['fasilitas_ids']);
+            Cache::forget('facilities.index');
         }
 
         $kos->load(['pemilik', 'fasilitas', 'kamar']);
@@ -307,6 +352,7 @@ class KosController extends Controller
         Gate::authorize('delete', $kos);
 
         $kos->delete();
+        Cache::forget('facilities.index');
 
         return response()->json([
             'message' => 'Data kos berhasil dihapus.',

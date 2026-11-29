@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\Pengguna;
+use App\Services\ImageOptimizationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class PropertyVerificationController extends Controller
 {
+    public function __construct(
+        protected ImageOptimizationService $imageOptimizationService
+    ) {}
     /**
      * Get verification status and submitted documents for the authenticated owner.
      */
@@ -87,8 +90,8 @@ class PropertyVerificationController extends Controller
             'file.max' => 'Ukuran berkas maksimal 3MB (3072 KB).',
         ]);
 
-        $path = $request->file('file')->store('verifikasi', 'public');
-        $url = Storage::disk('public')->url($path);
+        $path = $this->imageOptimizationService->storeAsWebp($request->file('file'), 'verifikasi', 1600, 1600, 85);
+        $url = url('/storage/'.ltrim($path, '/'));
 
         return response()->json([
             'message' => 'Dokumen berhasil diunggah.',

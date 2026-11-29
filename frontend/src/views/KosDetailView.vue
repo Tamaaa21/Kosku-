@@ -710,6 +710,7 @@ import {
   PhLock
 } from '@phosphor-icons/vue'
 import BasePagination from '../components/BasePagination.vue'
+import { resolveImageUrl } from '../utils/media'
 
 const route = useRoute()
 const router = useRouter()
@@ -773,15 +774,6 @@ const defaultGalleryPlaceholders = [
   'https://images.unsplash.com/photo-1598928506311-c55ded91a20c?auto=format&fit=crop&w=1000&q=80',
   'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1000&q=80'
 ]
-
-const resolveImageUrl = (url) => {
-  if (!url) return ''
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  const baseBackend = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '')
-    : 'https://backend-kos.ddev.site'
-  return `${baseBackend}${url.startsWith('/') ? '' : '/'}${url}`
-}
 
 const galleryImages = computed(() => {
   if (kos.value?.foto && Array.isArray(kos.value.foto) && kos.value.foto.length > 0) {

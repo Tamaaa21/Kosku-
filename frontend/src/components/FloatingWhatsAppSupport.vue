@@ -52,7 +52,7 @@
             :key="item.id"
             @click="handleSelectTopic(item.id)"
             type="button"
-            class="w-full text-left p-3 rounded-xl bg-white hover:bg-emerald-50/60 border border-slate-100 hover:border-emerald-200 transition group flex items-start gap-3 shadow-xs"
+            class="w-full text-left p-3 rounded-xl bg-white dark:bg-slate-800/80 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/40 border border-slate-100 dark:border-slate-700 hover:border-emerald-200 dark:hover:border-emerald-700 transition group flex items-start gap-3 shadow-xs"
           >
             <div
               :class="[

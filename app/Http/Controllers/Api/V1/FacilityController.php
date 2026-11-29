@@ -9,6 +9,7 @@ use App\Http\Resources\FacilityResource;
 use App\Models\Fasilitas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\Cache;
 
 class FacilityController extends Controller
 {
@@ -17,7 +18,9 @@ class FacilityController extends Controller
      */
     public function index(): AnonymousResourceCollection
     {
-        $fasilitas = Fasilitas::withCount('kos')->orderBy('nama')->get();
+        $fasilitas = Cache::remember('facilities.index', 120, static function () {
+            return Fasilitas::withCount('kos')->orderBy('nama')->get();
+        });
 
         return FacilityResource::collection($fasilitas);
     }
@@ -28,6 +31,7 @@ class FacilityController extends Controller
     public function store(StoreFacilityRequest $request): JsonResponse
     {
         $fasilitas = Fasilitas::create($request->validated());
+        Cache::forget('facilities.index');
 
         return response()->json([
             'message' => 'Fasilitas berhasil ditambahkan.',
@@ -42,6 +46,7 @@ class FacilityController extends Controller
     {
         $fasilitas = Fasilitas::findOrFail($id);
         $fasilitas->update($request->validated());
+        Cache::forget('facilities.index');
 
         return response()->json([
             'message' => 'Fasilitas berhasil diperbarui.',
@@ -56,6 +61,7 @@ class FacilityController extends Controller
     {
         $fasilitas = Fasilitas::findOrFail($id);
         $fasilitas->delete();
+        Cache::forget('facilities.index');
 
         return response()->json([
             'message' => 'Fasilitas berhasil dihapus.',

@@ -410,23 +410,39 @@
         </div>
       </div>
 
-      <!-- Pagination -->
-      <BasePagination
-        v-if="bookings.length > 0"
-        :current-page="pagination.current_page"
-        :last-page="pagination.last_page"
-        :total="pagination.total"
-        :total-items="pagination.total"
-        :per-page="pagination.per_page"
-        :from="pagination.from"
-        :from-item="pagination.from"
-        :to="pagination.to"
-        :to-item="pagination.to"
-        item-name="pesanan"
-        :card="true"
-        @change-page="(p) => fetchBookings(p)"
-        @change-per-page="(val) => { pagination.per_page = val; fetchBookings(1); }"
-      />
+      <!-- Load More Controls (Hanya tampil jika data lebih dari 1 halaman) -->
+      <div v-if="filteredBookings.length > 0 && pagination.last_page > 1" class="mt-6 flex flex-col items-center justify-center space-y-3 pb-6">
+        <!-- Progress / Counter -->
+        <p class="text-xs text-slate-500 font-medium">
+          Menampilkan <span class="font-bold text-slate-800">{{ filteredBookings.length }}</span> dari <span class="font-bold text-slate-800">{{ pagination.total }}</span> pesanan
+        </p>
+        <div class="w-48 sm:w-64 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+          <div
+            class="h-full bg-primary transition-all duration-500 rounded-full"
+            :style="{ width: `${Math.min(100, Math.round((filteredBookings.length / (pagination.total || 1)) * 100))}%` }"
+          ></div>
+        </div>
+
+        <!-- Button or Finished State -->
+        <div v-if="pagination.current_page < pagination.last_page" class="pt-1">
+          <button
+            @click="loadMoreBookings"
+            :disabled="loadingMore"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-primary font-bold text-xs sm:text-sm border-2 border-primary transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed group"
+          >
+            <PhSpinnerGap v-if="loadingMore" :size="16" weight="bold" class="animate-spin text-primary" />
+            <PhCaretDoubleDown v-else :size="16" weight="bold" class="group-hover:translate-y-0.5 transition-transform" />
+            <span>{{ loadingMore ? 'Memuat Pesanan Tambahan...' : 'Lihat Lebih Banyak Pesanan' }}</span>
+          </button>
+        </div>
+        <div v-else-if="pagination.total > 0" class="pt-1">
+          <span class="inline-flex items-center gap-1.5 text-xs text-slate-400 font-medium bg-slate-50 px-3.5 py-1.5 rounded-full border border-slate-200/60">
+            <PhCheckCircle :size="14" weight="bold" class="text-emerald-500" />
+            <span>Semua pesanan telah ditampilkan</span>
+          </span>
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -445,19 +461,23 @@ import {
   PhCreditCard,
   PhKey,
   PhX,
+  PhCaretDoubleDown,
+  PhSpinnerGap,
+  PhCheckCircle,
 } from '@phosphor-icons/vue'
-import BasePagination from '../components/BasePagination.vue'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import api from '../services/api'
 import { payWithSnap } from '../utils/midtrans'
 import { openWhatsAppChat, buildTenantInquiryTemplate, buildOwnerContactTenantTemplate } from '../utils/whatsapp'
+import { getKosThumbnail } from '../utils/media'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 
 const bookings = ref([])
 const loading = ref(false)
+const loadingMore = ref(false)
 const actionLoading = ref(null)
 const activeFilter = ref('semua')
 const searchFilter = ref('')
@@ -469,7 +489,7 @@ const pagination = reactive({
   total: 0,
   from: 0,
   to: 0,
-  per_page: 5,
+  per_page: 20,
 })
 
 const categoryCounts = reactive({
@@ -509,18 +529,14 @@ const filteredBookings = computed(() => {
   return bookings.value
 })
 
-const getKosImage = (item) => {
-  if (item.kos?.foto && Array.isArray(item.kos.foto) && item.kos.foto.length > 0) {
-    return item.kos.foto[0]
-  }
-  if (typeof item.kos?.foto === 'string' && item.kos.foto.trim()) {
-    return item.kos.foto
-  }
-  return 'https://lh3.googleusercontent.com/aida-public/AB6AXuCnt30LyyZlzU1QOvcSRRMGiQ3FJsh4luIKXJX7aqXOjUPxTvMhrxNQRDu2wjgg4Zpze-wPO3sbwBrOI44NhDD87XEhVTvk5o_vsvzP99EXjgB9OByNEwSGlVuxniCRLUSPZIunX09fElg0VYOLRGJNUgIQrE1_i1Zt4qVTrSIufxO97mIpXR4tQt4Mu40AZyAY0adO3qIwZwuU5OhcpZtu1tB57ewE6-lcC8hcwoE_ux6yIt44hm8NQA'
-}
+const getKosImage = (item) => getKosThumbnail(item.kos)
 
-const fetchBookings = async (page = 1) => {
-  loading.value = true
+const fetchBookings = async (page = 1, append = false) => {
+  if (append) {
+    loadingMore.value = true
+  } else {
+    loading.value = true
+  }
   try {
     const params = {
       page,
@@ -537,7 +553,13 @@ const fetchBookings = async (page = 1) => {
     }
 
     const res = await api.get('/bookings', { params })
-    bookings.value = res.data.data || []
+    const incomingData = res.data.data || []
+    if (append) {
+      bookings.value = [...bookings.value, ...incomingData]
+    } else {
+      bookings.value = incomingData
+    }
+
     if (res.data.counts) {
       Object.assign(categoryCounts, res.data.counts)
     }
@@ -553,7 +575,14 @@ const fetchBookings = async (page = 1) => {
     // Abaikan
   } finally {
     loading.value = false
+    loadingMore.value = false
   }
+}
+
+const loadMoreBookings = () => {
+  if (pagination.current_page >= pagination.last_page || loadingMore.value) return
+  const nextPage = pagination.current_page + 1
+  fetchBookings(nextPage, true)
 }
 
 // Pencari cancel action

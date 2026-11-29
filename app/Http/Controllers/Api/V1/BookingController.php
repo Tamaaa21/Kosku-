@@ -109,11 +109,18 @@ class BookingController extends Controller
             $baseCountsQuery->whereHas('kos', fn ($q) => $q->where('pemilik_id', $user->id));
         }
 
+        $countRow = $baseCountsQuery->selectRaw("
+            COUNT(*) as total_all,
+            SUM(CASE WHEN status IN ('menunggu', 'menunggu_pembayaran_dp', 'dp_dibayar') THEN 1 ELSE 0 END) as total_menunggu,
+            SUM(CASE WHEN status IN ('disetujui', 'siap_serah_terima', 'aktif') THEN 1 ELSE 0 END) as total_aktif,
+            SUM(CASE WHEN status IN ('selesai', 'dibatalkan', 'ditolak') THEN 1 ELSE 0 END) as total_riwayat
+        ")->first();
+
         $counts = [
-            'all' => (clone $baseCountsQuery)->count(),
-            'menunggu' => (clone $baseCountsQuery)->whereIn('status', ['menunggu', 'menunggu_pembayaran_dp', 'dp_dibayar'])->count(),
-            'aktif' => (clone $baseCountsQuery)->whereIn('status', ['disetujui', 'siap_serah_terima', 'aktif'])->count(),
-            'riwayat' => (clone $baseCountsQuery)->whereIn('status', ['selesai', 'dibatalkan', 'ditolak'])->count(),
+            'all' => (int) ($countRow?->total_all ?? 0),
+            'menunggu' => (int) ($countRow?->total_menunggu ?? 0),
+            'aktif' => (int) ($countRow?->total_aktif ?? 0),
+            'riwayat' => (int) ($countRow?->total_riwayat ?? 0),
         ];
 
         return BookingResource::collection($pemesananList)->additional(['counts' => $counts]);
@@ -386,21 +393,27 @@ class BookingController extends Controller
             });
         }
 
-        // Summary counts
-        $allOwnerActiveBookings = (clone $baseQuery)->get();
-        $totalPenghuni = $allOwnerActiveBookings->where('status', 'aktif')->count();
-        $totalSiapMasuk = $allOwnerActiveBookings->whereIn('status', ['dp_dibayar', 'siap_serah_terima', 'disetujui'])->count();
-
         $today = Carbon::today();
         $sevenDaysLater = Carbon::today()->addDays(7);
-        $totalJatuhTempo = $allOwnerActiveBookings->filter(function ($item) use ($sevenDaysLater): bool {
-            if ($item->status !== 'aktif' || ! $item->tanggal_selesai) {
-                return false;
-            }
-            $endDate = Carbon::parse($item->tanggal_selesai);
+        $sevenDaysLaterStr = $sevenDaysLater->format('Y-m-d');
 
-            return $endDate->lte($sevenDaysLater);
-        })->count();
+        // Summary counts via single aggregate query instead of hydrating all models
+        $summaryQuery = Pemesanan::query()
+            ->whereIn('status', ['dp_dibayar', 'siap_serah_terima', 'aktif', 'disetujui']);
+        if ($user->role === 'pemilik') {
+            $summaryQuery->whereHas('kos', function ($q) use ($user): void {
+                $q->where('pemilik_id', $user->id);
+            });
+        }
+        $summaryRow = $summaryQuery->selectRaw("
+            SUM(CASE WHEN status = 'aktif' THEN 1 ELSE 0 END) as total_penghuni,
+            SUM(CASE WHEN status IN ('dp_dibayar', 'siap_serah_terima', 'disetujui') THEN 1 ELSE 0 END) as total_siap_masuk,
+            SUM(CASE WHEN status = 'aktif' AND tanggal_selesai IS NOT NULL AND tanggal_selesai <= ? THEN 1 ELSE 0 END) as total_jatuh_tempo
+        ", [$sevenDaysLaterStr])->first();
+
+        $totalPenghuni = (int) ($summaryRow?->total_penghuni ?? 0);
+        $totalSiapMasuk = (int) ($summaryRow?->total_siap_masuk ?? 0);
+        $totalJatuhTempo = (int) ($summaryRow?->total_jatuh_tempo ?? 0);
 
         $kamarTerisiQuery = Kamar::query()->where('status', 'terisi');
         if ($user->role === 'pemilik') {

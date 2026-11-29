@@ -722,6 +722,7 @@ import { useUiStore } from '../stores/ui'
 import api from '../services/api'
 import ImageUploader from '../components/ImageUploader.vue'
 import BasePagination from '../components/BasePagination.vue'
+import { resolveImageUrl } from '../utils/media'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -791,15 +792,6 @@ const addCustomAmenity = () => {
     formData.value.fasilitas_kamar.push(val)
   }
   customAmenityInput.value = ''
-}
-
-const resolveImageUrl = (url) => {
-  if (!url) return ''
-  if (url.startsWith('http://') || url.startsWith('https://')) return url
-  const baseBackend = import.meta.env.VITE_API_URL
-    ? import.meta.env.VITE_API_URL.replace(/\/api\/v1\/?$/, '')
-    : 'https://backend-kos.ddev.site'
-  return `${baseBackend}${url.startsWith('/') ? '' : '/'}${url}`
 }
 
 const fetchKosList = async () => {

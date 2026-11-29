@@ -103,6 +103,13 @@
           >
             <PhCertificate :size="20" weight="bold" />
             <span class="flex-1">Verifikasi Pemilik</span>
+            <span
+              v-if="notificationStore.pendingVerificationsCount > 0"
+              class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500 text-slate-950 animate-pulse flex items-center gap-1 shadow-xs"
+            >
+              <span>{{ notificationStore.pendingVerificationsCount }}</span>
+              <span class="text-[9px] uppercase font-extrabold">Review</span>
+            </span>
           </router-link>
 
           <!-- 4. Data & Moderasi Kos -->
@@ -273,6 +280,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
+import { useNotificationStore } from '../stores/notification'
 import NotificationDropdown from './NotificationDropdown.vue'
 import DarkModeToggle from './DarkModeToggle.vue'
 import logoUrl from '../assets/logo.png'
@@ -294,6 +302,7 @@ import {
 
 const auth = useAuthStore()
 const ui = useUiStore()
+const notificationStore = useNotificationStore()
 const router = useRouter()
 const isMobileOpen = ref(false)
 

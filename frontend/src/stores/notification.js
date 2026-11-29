@@ -1,14 +1,26 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
 import { useAuthStore } from './auth'
+import { useUiStore } from './ui'
 import api from '../services/api'
 
 export const useNotificationStore = defineStore('notification', () => {
   const auth = useAuthStore()
+  const ui = useUiStore()
 
   // Base list of notifications
   const notifications = ref([])
   const loading = ref(false)
+
+  // Real-time badge indicators
+  const pendingBookingsCount = ref(0)
+  const pendingVerificationsCount = ref(0)
+
+  // Tracking previous counts to trigger toast notifications on new data
+  const lastKnownPendingBookings = ref(-1)
+  const lastKnownPendingVerifications = ref(-1)
+
+  let pollInterval = null
 
   // Retrieve read IDs from localStorage
   const getReadIds = () => {
@@ -35,27 +47,18 @@ export const useNotificationStore = defineStore('notification', () => {
     return notifications.value.filter((n) => !n.isRead).length
   })
 
-  // Automatically refresh/clear notifications on login/logout
-  watch(
-    () => auth.user?.id,
-    (newUserId) => {
-      readIds.value = getReadIds()
-      if (newUserId) {
-        fetchNotifications()
-      } else {
-        notifications.value = []
-      }
-    }
-  )
-
   // Fetch notifications based on role
-  const fetchNotifications = async () => {
+  const fetchNotifications = async (silent = false) => {
     if (!auth.isAuthenticated) {
       notifications.value = []
+      pendingBookingsCount.value = 0
+      pendingVerificationsCount.value = 0
       return
     }
 
-    loading.value = true
+    if (!silent) {
+      loading.value = true
+    }
     readIds.value = getReadIds()
 
     const role = auth.role
@@ -64,8 +67,18 @@ export const useNotificationStore = defineStore('notification', () => {
     try {
       if (role === 'pemilik') {
         // Pemilik: pull recent bookings for their properties
-        const res = await api.get('/bookings')
+        const res = await api.get('/bookings', { params: { per_page: 10, sort: 'latest' } })
         const bookings = res.data?.data || []
+        const pendingBookings = bookings.filter((b) => b.status === 'menunggu')
+        const currentPending = res.data?.counts?.menunggu ?? pendingBookings.length
+
+        // Trigger real-time toast alert when new pending booking arrives
+        if (silent && lastKnownPendingBookings.value >= 0 && currentPending > lastKnownPendingBookings.value) {
+          const diff = currentPending - lastKnownPendingBookings.value
+          ui.info(`🔔 Ada ${diff} permohonan sewa baru masuk! Silakan cek menu Pemesanan.`)
+        }
+        lastKnownPendingBookings.value = currentPending
+        pendingBookingsCount.value = currentPending
 
         bookings.forEach((b) => {
           if (b.status === 'menunggu') {
@@ -109,8 +122,9 @@ export const useNotificationStore = defineStore('notification', () => {
         })
       } else if (role === 'pencari') {
         // Pencari: pull their bookings
-        const res = await api.get('/bookings')
+        const res = await api.get('/bookings', { params: { per_page: 10, sort: 'latest' } })
         const bookings = res.data?.data || []
+        pendingBookingsCount.value = bookings.filter((b) => b.status === 'menunggu').length
 
         bookings.forEach((b) => {
           if (b.status === 'disetujui') {
@@ -164,23 +178,55 @@ export const useNotificationStore = defineStore('notification', () => {
           isRead: readIds.value.includes('pencari_tips')
         })
       } else if (role === 'admin') {
-        // Admin: pull bookings and users overview
-        const res = await api.get('/bookings')
-        const bookings = res.data?.data || []
+        // Admin: pull stats for pending verifications and bookings overview
+        const [statsRes, bookingsRes] = await Promise.allSettled([
+          api.get('/admin/stats'),
+          api.get('/bookings', { params: { per_page: 10, sort: 'latest' } })
+        ])
 
-        bookings.slice(0, 5).forEach((b) => {
+        let pendingVerif = 0
+        if (statsRes.status === 'fulfilled') {
+          pendingVerif = statsRes.value.data?.data?.perlu_tindakan?.verifikasi_pemilik ?? 0
+        }
+
+        // Trigger real-time toast alert when new pending verification arrives
+        if (silent && lastKnownPendingVerifications.value >= 0 && pendingVerif > lastKnownPendingVerifications.value) {
+          const diff = pendingVerif - lastKnownPendingVerifications.value
+          ui.info(`🔔 Ada ${diff} pengajuan verifikasi pemilik baru yang siap ditinjau!`)
+        }
+        lastKnownPendingVerifications.value = pendingVerif
+        pendingVerificationsCount.value = pendingVerif
+
+        if (pendingVerif > 0) {
           list.push({
-            id: `admin_booking_${b.id}`,
-            type: 'admin_audit',
-            title: `Transaksi Reservasi Masuk #${b.id}`,
-            message: `Pemesanan baru oleh ${b.pengguna?.nama || b.user?.nama || 'User'} pada ${b.kos?.nama || 'Kos'} (Status: ${b.status}).`,
-            time: b.created_at || new Date().toISOString(),
-            icon: 'receipt_long',
-            iconBg: 'bg-slate-200 text-slate-800',
-            route: '/pesanan',
-            isRead: readIds.value.includes(`admin_booking_${b.id}`)
+            id: `admin_verif_pending_${pendingVerif}`,
+            type: 'admin_verification',
+            title: `${pendingVerif} Verifikasi Pemilik Menunggu`,
+            message: `Terdapat ${pendingVerif} dokumen verifikasi kepemilikan kos yang menunggu peninjauan Anda.`,
+            time: new Date().toISOString(),
+            icon: 'verified_user',
+            iconBg: 'bg-amber-100 text-amber-700',
+            route: '/dashboard/admin?tab=verifikasi',
+            isRead: readIds.value.includes(`admin_verif_pending_${pendingVerif}`)
           })
-        })
+        }
+
+        if (bookingsRes.status === 'fulfilled') {
+          const bookings = bookingsRes.value.data?.data || []
+          bookings.slice(0, 5).forEach((b) => {
+            list.push({
+              id: `admin_booking_${b.id}`,
+              type: 'admin_audit',
+              title: `Transaksi Reservasi Masuk #${b.id}`,
+              message: `Pemesanan baru oleh ${b.pengguna?.nama || b.user?.nama || 'User'} pada ${b.kos?.nama || 'Kos'} (Status: ${b.status}).`,
+              time: b.created_at || new Date().toISOString(),
+              icon: 'receipt_long',
+              iconBg: 'bg-slate-200 text-slate-800',
+              route: '/dashboard/admin?tab=pemesanan',
+              isRead: readIds.value.includes(`admin_booking_${b.id}`)
+            })
+          })
+        }
 
         list.push({
           id: 'admin_system_healthy',
@@ -200,6 +246,40 @@ export const useNotificationStore = defineStore('notification', () => {
       loading.value = false
       notifications.value = list
     }
+  }
+
+  let lastFetchTimestamp = 0
+
+  // Polling management
+  const startPolling = () => {
+    stopPolling()
+    // Poll every 60 seconds for balanced background sync without overloading the server
+    pollInterval = setInterval(() => {
+      if (auth.isAuthenticated && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        lastFetchTimestamp = Date.now()
+        fetchNotifications(true)
+      }
+    }, 60000)
+  }
+
+  const stopPolling = () => {
+    if (pollInterval) {
+      clearInterval(pollInterval)
+      pollInterval = null
+    }
+  }
+
+  const handleVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible' && auth.isAuthenticated) {
+      if (Date.now() - lastFetchTimestamp > 15000) {
+        lastFetchTimestamp = Date.now()
+        fetchNotifications(true)
+      }
+    }
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', handleVisibilityChange)
   }
 
   // Mark single as read
@@ -230,11 +310,35 @@ export const useNotificationStore = defineStore('notification', () => {
     notifications.value = notifications.value.filter((n) => n.id !== id)
   }
 
+  // Automatically refresh/clear notifications on login/logout
+  watch(
+    () => auth.user?.id,
+    (newUserId) => {
+      readIds.value = getReadIds()
+      if (newUserId) {
+        lastKnownPendingBookings.value = -1
+        lastKnownPendingVerifications.value = -1
+        fetchNotifications(false)
+        startPolling()
+      } else {
+        stopPolling()
+        notifications.value = []
+        pendingBookingsCount.value = 0
+        pendingVerificationsCount.value = 0
+      }
+    },
+    { immediate: true }
+  )
+
   return {
     notifications,
     loading,
     unreadCount,
+    pendingBookingsCount,
+    pendingVerificationsCount,
     fetchNotifications,
+    startPolling,
+    stopPolling,
     markAsRead,
     markAllAsRead,
     removeNotification
